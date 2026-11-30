@@ -7,8 +7,7 @@ metadata:
     app.kubernetes.io/component: ml
 spec:
   replicas: 1
-  # Single pod on a memory-constrained node; avoid two copies of both
-  # models resident at once during a rollout.
+  # single pod due to memory constraints
   strategy:
     type: Recreate
   selector:
@@ -38,8 +37,6 @@ spec:
             - name: http
               containerPort: 8000
           env:
-            # Both are read: libgomp takes the first, torch.set_num_threads
-            # takes the second via settings.omp_num_threads.
             - name: OMP_NUM_THREADS
               value: "2"
             - name: WKE_ML_OMP_NUM_THREADS
@@ -50,10 +47,6 @@ spec:
               value: "1"
             - name: TOKENIZERS_PARALLELISM
               value: "false"
-          # uvicorn does not bind the socket until the lifespan has
-          # loaded weights and warmed up both models, so /healthz and
-          # /readyz both answer only after that finishes. The 300 s
-          # startup budget below covers process start, load and warm-up.
           startupProbe:
             httpGet:
               path: /healthz
@@ -73,13 +66,14 @@ spec:
             periodSeconds: 30
             timeoutSeconds: 5
           resources:
-            # The CPU request is below the limit so the other pods still fit on the node.
+            # The memory is the whole pod with the three models resident:
+            # rating model refuses to load under a limit below WKE_ML_RATING_REQUIRED_MEMORY_GIB.
             requests:
               cpu: 1000m
-              memory: 3Gi
+              memory: 10Gi
             limits:
               cpu: 2000m
-              memory: 3Gi
+              memory: 10Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -2,7 +2,6 @@ name: Release
 
 on:
   push:
-    # Wider than MAJOR.MINOR.PATCH on purpose: validate-tag fails on 0.1.0-rc1 visibly.
     tags: ["[0-9]*.[0-9]*.[0-9]*"]
 
 concurrency:
@@ -32,19 +31,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Full history is checked out, so origin/master is available to compare.
-      - name: Check the tagged commit is on master
+      - name: Verify whether tagged commit is on master
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
             echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on master"
             exit 1
           fi
 
-  # Pushes only the commit-sha tag, to ghcr.io and Docker Hub from one build, so
-  # both registries hold the same digest. The version tag and latest are added by
-  # promote after every image passed every gate, so a red run leaves neither behind.
-  # The docker environment supplies the Docker Hub secrets; each matrix leg is one
-  # deployment of it.
+  # Push only the commit-sha tag. Promote adds the version tag once images pass each gate.
   image:
     name: image (${{ matrix.image }})
     needs: [validate-tag]
@@ -59,9 +53,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { image: api, dir: backend/api, max_mb: 300 }
-          - { image: ml, dir: backend/ml, max_mb: 1500 }
-          - { image: web, dir: frontend/app, max_mb: 0 }
+          # max_mb: largest size the pulled image may have, 0 skips the gate
+          - {image: api, dir: backend/api, max_mb: 300}
+          - {image: ml, dir: backend/ml, max_mb: 7000}
+          - {image: web, dir: frontend/app, max_mb: 0}
     env:
       IMAGE: ghcr.io/straightchlorine/wke-${{ matrix.image }}
       HUB_IMAGE: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/wke-${{ matrix.image }}
@@ -69,6 +64,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Free disk space for the ml image
+        if: matrix.image == 'ml'
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          preinstalled-runtimes: true
+          android: false
+          haskell: false
+          large-packages: false
+          swap-storage: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -96,13 +101,20 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.HUB_IMAGE }}:${{ github.sha }}
-          # The SBOM comes from the next step and cosign signs the plain manifest.
           provenance: false
           sbom: false
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+          # only for the ml:
+          # fixed file times, so the rating model layer can keep its digest between releases
+          outputs: ${{ matrix.image == 'ml' && 'type=image,rewrite-timestamp=true' || '' }}
+          build-args: ${{ matrix.image == 'ml' && 'SOURCE_DATE_EPOCH=1700000000' || '' }}
+          cache-from: ${{ matrix.image != 'ml' && format('type=gha,scope={0}', matrix.image) || '' }}
+          cache-to: ${{ matrix.image != 'ml' && format('type=gha,scope={0},mode=max', matrix.image) || '' }}
 
-      # Both registries must serve the digest that is scanned and signed.
+      # free runner space before size gate pulls the image
+      - name: Drop the build cache
+        if: matrix.image == 'ml'
+        run: docker buildx prune --all --force
+
       - name: Check both registries hold the same digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -135,11 +147,13 @@ jobs:
 
       - name: Size gate
         if: matrix.max_mb != 0
+        env:
+          MAX_MB: ${{ matrix.max_mb }}
         run: |
           docker pull "$IMAGE:$GITHUB_SHA"
           size_mb=$(docker image inspect "$IMAGE:$GITHUB_SHA" --format='{{.Size}}' | awk '{print int($1/1048576)}')
-          echo "$IMAGE: $size_mb MB (gate ${{ matrix.max_mb }} MB)"
-          [ "$size_mb" -le "${{ matrix.max_mb }}" ]
+          echo "$IMAGE: $size_mb MiB (gate $MAX_MB MiB)"
+          [ "$size_mb" -le "$MAX_MB" ]
 
       - name: Model smoke test
         if: matrix.image == 'ml'
@@ -150,8 +164,6 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
 
-      # Keyless: the signature is bound to this workflow's OIDC identity, no stored key.
-      # Both references are signed by digest, so a pull from either registry verifies.
       - name: Sign the image and attest the SBOM
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -180,9 +192,8 @@ jobs:
           retention-days: 3
           overwrite: true
 
-  # Adds the version tag and latest to the signed digests in both registries;
-  # nothing is rebuilt. A registry can only tag a digest it already holds, so each
-  # registry is tagged from its own copy.
+  # promote:
+  # add version tag and latest to the signed digests
   promote:
     needs: [image]
     runs-on: ubuntu-latest
@@ -214,9 +225,7 @@ jobs:
           path: digests
           merge-multiple: true
 
-      # Fails unless every new tag resolves to the digest that was signed.
-      # The version tag goes on every image in both registries before latest moves anywhere.
-      # --prefer-index=false copies the plain manifest as is; the default wraps it in a new index.
+      # --prefer-index=false ensures the plain manifest is copied as is
       - name: Add the version tag and latest
         run: |
           set -eu
@@ -238,7 +247,6 @@ jobs:
             done
           done
 
-  # Runs only when promote succeeded; the version tag is on the signed images by then.
   release:
     needs: [promote]
     runs-on: ubuntu-latest

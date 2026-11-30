@@ -3,10 +3,14 @@
 # Service provides:
 # - embeddings,
 # - clustering,
-# - summarization.
+# - summarization,
+# - rating of passages.
 #
-# Model weights are baked into the image, so pods can start without fetching
-# them from Hugging Face.
+# Model weights are baked into the image, so pods start without fetching them
+# from Hugging Face.
+# The third model, the GGUF file of the rating model, is about 5 GB;
+# build with `--build-arg RATING_MODEL=without` to leave it out
+# (image then answers POST /v1/rate with 503).
 # ---
 
 # distilbart-cnn-6-6 ships only a pickle pytorch_model.bin upstream;
@@ -27,6 +31,22 @@
 # Multi-arch index digest
 ARG PYTHON_BASE=python:3.13.18-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
 
+# "with" bakes the rating model file in; "without" leaves it out.
+ARG RATING_MODEL=with
+
+# Rating model is Q4_K_M quantisation of google/gemma-4-E4B-it
+FROM scratch AS rating-model-with
+ADD --checksum=sha256:85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87 \
+    --chmod=0644 \
+    https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf \
+    /models/rating/gemma-4-E4B-it-Q4_K_M.gguf
+
+# Only the empty directory. Runtime stage copies the same path in both cases.
+FROM ${PYTHON_BASE} AS rating-model-without
+RUN mkdir -p /models/rating
+
+FROM rating-model-${RATING_MODEL} AS rating-model
+
 FROM ${PYTHON_BASE} AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 /uv /bin/
@@ -36,8 +56,9 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
+# --group rating installs the prebuilt llama-cpp-python wheel (no compiler in this stage).
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project
+RUN uv sync --locked --no-dev --no-install-project --group rating
 
 ARG DISTILBART_REV=d2fde4ca
 ARG MINILM_REV=1110a243
@@ -68,7 +89,10 @@ FROM ${PYTHON_BASE} AS runtime
 LABEL org.opencontainers.image.source="https://github.com/straightchlorine/wke"
 LABEL org.opencontainers.image.licenses="MIT"
 LABEL org.opencontainers.image.title="wke-ml"
-LABEL org.opencontainers.image.description="Wikipedia Knowledge Explorer - ML inference service (embeddings, clustering, summarization)"
+LABEL org.opencontainers.image.description="Wikipedia Knowledge Explorer - ML inference service (embeddings, clustering, summarization, passage rating)"
+
+# since the rating model is the largest - getting it done first.
+COPY --from=rating-model /models/rating /models/rating
 
 # Debian security updates published after the base image was built.
 RUN apt-get update \
@@ -90,12 +114,14 @@ COPY --from=builder --chown=wkeml:wkeml /models /models
 COPY --chown=wkeml:wkeml licenses/ /models/licenses/
 COPY --chown=wkeml:wkeml src/ ./src/
 
-# set up the environment
+# env:
+# rating set for both build variants; missing one answers 503
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
     HF_HOME=/models \
+    WKE_ML_RATING_MODEL_PATH=/models/rating/gemma-4-E4B-it-Q4_K_M.gguf \
     HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
     TRANSFORMERS_VERBOSITY=error \

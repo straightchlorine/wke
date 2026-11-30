@@ -17,6 +17,7 @@ import json
 import logging
 import math
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,6 +51,7 @@ GIB = 1024**3
 # A cgroup v1 memory limit this large means "no limit" (v2 writes "max" instead).
 NO_LIMIT_BYTES = 1 << 60
 CGROUP_ROOT = Path("/sys/fs/cgroup")
+WARMUP_INPUT = ("Warm-up", "A short article used to warm the model up.", "A short passage.")
 
 
 class RatingUnavailable(Exception):
@@ -228,6 +230,54 @@ def generated_digit(llm: Any, system: str, user: str) -> int | None:
     return int(found.group(0)) if found else None
 
 
+def first_token_scores(
+    llm: Any,
+    processors: type[list[Any]],
+    system: str,
+    user: str,
+    should_stop: Callable[[], bool] = _never,
+) -> list[float]:
+    """Run the one-token completion of a rating and take the logits row it samples from.
+
+    Args:
+        llm: the loaded model.
+        processors: llama_cpp's LogitsProcessorList class.
+        system: the system text.
+        user: the user text.
+        should_stop: polled at each logits step; True means the client has gone.
+
+    Returns:
+        list[float]: the logits over the whole vocabulary for the first answer token.
+
+    Raises:
+        PromptTooLong: the prompt does not fit the context.
+        RatingAbandoned: should_stop returned True.
+    """
+    grabbed: list[list[float]] = []
+
+    def grab(_input_ids: Any, scores: Any) -> Any:
+        if should_stop():
+            raise RatingAbandoned()
+        grabbed.append([float(x) for x in scores])
+        return scores
+
+    try:
+        llm.create_chat_completion(
+            messages=_messages(system, user),
+            temperature=0.0,
+            top_p=1.0,
+            seed=0,
+            max_tokens=1,
+            logits_processor=processors([grab]),
+        )
+    except ValueError as exc:
+        # Only a context-window ValueError means the prompt is too long.
+        if "exceed context window" not in str(exc):
+            raise
+        raise PromptTooLong(str(exc)) from exc
+    return grabbed[0]
+
+
 def memory_limit_bytes(root: Path = CGROUP_ROOT) -> int | None:
     """Read the memory limit of this container's cgroup.
 
@@ -313,7 +363,37 @@ class LlamaRater:
             logger.error(message)
             raise RatingUnavailable(message)
 
+    def _warm_up(self, llm: Any, processors: type[list[Any]]) -> None:
+        """Rate the fixed warm-up input once and discard the score.
+
+        The first rating after a load scores differently from later ones, so it is spent here.
+
+        Args:
+            llm: the freshly loaded model.
+            processors: llama_cpp's LogitsProcessorList class.
+
+        Raises:
+            RatingUnavailable: the warm-up rating failed; the load is not kept.
+        """
+        started = time.monotonic()
+        try:
+            first_token_scores(llm, processors, *prompt(*WARMUP_INPUT))
+        except Exception as exc:
+            logger.error("rating model warm-up failed, the load is dropped: %r", exc)
+            raise RatingUnavailable(f"rating model did not warm up: {exc!r}") from exc
+        logger.info("rating model warmed up in %.1f s", time.monotonic() - started)
+
     def _load(self) -> tuple[Any, type[list[Any]], dict[int, list[int]]]:
+        """Load the model on the first call, check its digits and warm it up.
+
+        Returns:
+            tuple: the model, llama_cpp's LogitsProcessorList class and the digit token ids.
+
+        Raises:
+            RatingUnavailable: the model is off, missing, too big for the pod, unusable or did
+                not load or warm up. Only an unusable digit tokenizer is remembered; every other
+                failure is tried again on the next call.
+        """
         if self._unusable is not None:
             raise RatingUnavailable(self._unusable)
         if self._loaded is None:
@@ -327,6 +407,7 @@ class LlamaRater:
                 self._unusable = str(exc)
                 logger.error("rating model unusable, not loading it again: %s", exc)
                 raise RatingUnavailable(self._unusable) from exc
+            self._warm_up(llm, processors)
             self._loaded = (llm, processors, ids)
             logger.info("rating model loaded: %s", self.model_file)
         return self._loaded
@@ -355,30 +436,8 @@ class LlamaRater:
             raise RatingAbandoned()
         llm, processors, ids = self._load()
         system, user = prompt(title, lead, passage)
-        grabbed: list[list[float]] = []
-
-        def grab(_input_ids: Any, scores: Any) -> Any:
-            if should_stop():
-                raise RatingAbandoned()
-            grabbed.append([float(x) for x in scores])
-            return scores
-
-        try:
-            llm.create_chat_completion(
-                messages=_messages(system, user),
-                temperature=0.0,
-                top_p=1.0,
-                seed=0,
-                max_tokens=1,
-                logits_processor=processors([grab]),
-            )
-        except ValueError as exc:
-            # llama_cpp raises ValueError with this text for an oversized prompt.
-            # Any other ValueError is a real bug and propagates.
-            if "exceed context window" not in str(exc):
-                raise
-            raise PromptTooLong(str(exc)) from exc
-        expected, mass = digit_probabilities(grabbed[0], ids)
+        row = first_token_scores(llm, processors, system, user, should_stop)
+        expected, mass = digit_probabilities(row, ids)
         if expected is not None and mass >= LOW_MASS:
             return Rating(expected, False)
         if should_stop():

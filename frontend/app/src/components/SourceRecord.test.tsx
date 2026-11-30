@@ -74,4 +74,20 @@ describe("SourceRecord", () => {
     renderRecord();
     expect(document.querySelector(`[title="${at8k.id}"]`)).not.toBeNull();
   });
+
+  it("says the passages were chosen by a model rating when the build used the rating selection", () => {
+    const rated = { ...at8k, build: { ...at8k.build, selection: "rating" as const } };
+    renderRecord(rated);
+    expect(screen.getByText("Passages chosen by a model rating (gemma-4-E4B-it).")).toBeTruthy();
+  });
+
+  it("shows no rating line for relevance or when the build has no selection", () => {
+    const relevance = { ...at8k, build: { ...at8k.build, selection: "relevance" as const } };
+    const { unmount } = renderRecord(relevance);
+    expect(screen.queryByText(/chosen by a model rating/)).toBeNull();
+    unmount();
+    const absent = { ...at8k, build: { ...at8k.build, selection: undefined } };
+    renderRecord(absent);
+    expect(screen.queryByText(/chosen by a model rating/)).toBeNull();
+  });
 });

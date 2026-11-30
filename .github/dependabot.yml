@@ -11,6 +11,9 @@ updates:
     labels:
       - dependencies
     open-pull-requests-limit: 5
+    # llama-cpp-python bumped by hand
+    ignore:
+      - dependency-name: "llama-cpp-python"
     groups:
       python-minor-patch:
         patterns: ["*"]

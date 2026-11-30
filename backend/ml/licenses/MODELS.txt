@@ -1,12 +1,19 @@
-The wke-ml image contains the weights of two models, downloaded from Hugging
-Face at build time at the revisions pinned by MINILM_REV and DISTILBART_REV in
-the Dockerfile:
+The published wke-ml image contains the weights of three models:
 
 - sentence-transformers/all-MiniLM-L6-v2
   https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
 - sshleifer/distilbart-cnn-6-6
   https://huggingface.co/sshleifer/distilbart-cnn-6-6
+- unsloth/gemma-4-E4B-it-GGUF, file gemma-4-E4B-it-Q4_K_M.gguf
+  https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF
+  Q4_K_M quantisation of google/gemma-4-E4B-it from Google DeepMind
+  (https://huggingface.co/google/gemma-4-E4B-it).
+  Commit bfc15c382204943c3a8fff0c750b94ae2364d7a3, sha256
+  85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87,
+  4,977,171,584 bytes. It is left out of the image when it is built with
+  RATING_MODEL=without.
 
-Both are licensed under the Apache License, Version 2.0, included here as
-Apache-2.0.txt. The build converts the distilbart weights from
-pytorch_model.bin to model.safetensors; the weight values are not changed.
+All three are licensed under the Apache License, Version 2.0, included here as
+Apache-2.0.txt.
+The build converts the distilbart weights from pytorch_model.bin to model.safetensors;
+the values are not changed.

@@ -194,7 +194,8 @@ def test_the_logits_route_scores_the_expected_digit_with_the_measured_decoding(
 
     assert result.score == pytest.approx(1.5)
     assert result.fallback is False
-    [call] = llama.calls
+    call = llama.calls[-1]
+    assert len(llama.calls) == 2  # the warm-up of the load, then this rating
     assert call["temperature"] == 0.0
     assert call["top_p"] == 1.0
     assert call["seed"] == 0
@@ -210,8 +211,8 @@ def test_a_row_with_little_digit_mass_takes_the_generated_digit(model_file: str)
     result = rater.rate("T", "L", "P")
 
     assert (result.score, result.fallback) == (2.0, True)
-    assert len(llama.calls) == 2
-    assert llama.calls[1]["max_tokens"] == 8
+    assert len(llama.calls) == 3  # the warm-up, the probability read, the generated reply
+    assert llama.calls[2]["max_tokens"] == 8
 
 
 def test_a_low_mass_row_without_a_generated_digit_scores_none(model_file: str) -> None:
@@ -282,6 +283,8 @@ def test_a_digit_the_tokenizer_cannot_hold_is_unavailable(model_file: str) -> No
 def test_a_prompt_over_the_context_is_too_long(model_file: str) -> None:
     class Overflowing(FakeLlama):
         def create_chat_completion(self, **kwargs):  # noqa: ANN003, ANN201
+            if not self.calls:  # the warm-up of the load goes through
+                return super().create_chat_completion(**kwargs)
             raise ValueError("Requested tokens (9000) exceed context window of 8192")
 
     with pytest.raises(PromptTooLong, match="exceed context window"):
@@ -291,6 +294,8 @@ def test_a_prompt_over_the_context_is_too_long(model_file: str) -> None:
 def test_another_value_error_from_the_model_is_not_a_too_long_prompt(model_file: str) -> None:
     class Broken(FakeLlama):
         def create_chat_completion(self, **kwargs):  # noqa: ANN003, ANN201
+            if not self.calls:  # the warm-up of the load goes through
+                return super().create_chat_completion(**kwargs)
             raise ValueError("Unsupported role: tool")
 
     with pytest.raises(ValueError, match="Unsupported role"):
@@ -501,7 +506,8 @@ def test_a_call_abandoned_before_the_generated_digit_does_not_generate(model_fil
     with pytest.raises(RatingAbandoned):
         LlamaRater(model_file, 2, 8192, fake_loader(llama)).rate("T", "L", "P", lambda: next(polls))
 
-    assert len(llama.calls) == 1  # only the one-token probability read ran; no reply was generated
+    # Only the warm-up and the one-token probability read ran; no reply was generated.
+    assert len(llama.calls) == 2
 
 
 def test_a_call_nobody_abandons_is_unchanged(model_file: str) -> None:
@@ -510,3 +516,121 @@ def test_a_call_nobody_abandons_is_unchanged(model_file: str) -> None:
     )
 
     assert result.fallback is False
+
+
+# --- the warm-up rating of a load ---
+
+
+def _rated_prompts(llama: FakeLlama) -> list[str]:
+    return [c["messages"][1]["content"] for c in llama.calls]
+
+
+def test_a_load_rates_the_fixed_warm_up_input_once_before_the_first_real_rating(
+    model_file: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    llama = FakeLlama()
+    rater = LlamaRater(model_file, 2, 8192, fake_loader(llama))
+
+    with caplog.at_level("INFO", logger="wke_ml.rating"):
+        rater.rate("Ada Lovelace", "Lead.", "Passage.")
+
+    assert len([r for r in caplog.records if "warmed up" in r.getMessage()]) == 1
+    assert "rating model loaded" in caplog.text
+    warmup_call, real_call = llama.calls
+    assert warmup_call["messages"] == [
+        {"role": "system", "content": rating.prompt(*rating.WARMUP_INPUT)[0]},
+        {"role": "user", "content": rating.prompt(*rating.WARMUP_INPUT)[1]},
+    ]
+    assert (
+        real_call["messages"][1]["content"] == rating.prompt("Ada Lovelace", "Lead.", "Passage.")[1]
+    )
+
+
+def test_the_warm_up_takes_the_path_and_arguments_of_a_real_rating(model_file: str) -> None:
+    llama = FakeLlama()
+
+    LlamaRater(model_file, 2, 8192, fake_loader(llama)).rate("T", "L", "P")
+
+    warmup_call, real_call = llama.calls
+    assert set(warmup_call) == set(real_call)
+    for name in ("temperature", "top_p", "seed", "max_tokens"):
+        assert warmup_call[name] == real_call[name]
+    assert warmup_call["logits_processor"] is not None
+
+
+def test_a_second_rating_does_not_warm_up_again(model_file: str) -> None:
+    llama = FakeLlama()
+    loader = fake_loader(llama)
+    rater = LlamaRater(model_file, 2, 8192, loader)
+
+    rater.rate("T", "L", "one")
+    rater.rate("T", "L", "two")
+
+    assert loader.loads == 1  # type: ignore[attr-defined]
+    assert len(llama.calls) == 3
+    assert _rated_prompts(llama).count(rating.prompt(*rating.WARMUP_INPUT)[1]) == 1
+
+
+def test_the_warm_up_result_is_never_returned(model_file: str) -> None:
+    class WarmupScoresZero(FakeLlama):
+        """Answers the first call (the warm-up) with a 0 row and later calls with a 3 row."""
+
+        def create_chat_completion(self, **kwargs):  # noqa: ANN003, ANN201
+            self._logits = self.row(favoured=0 if not self.calls else 3, boost=12.0)
+            return super().create_chat_completion(**kwargs)
+
+    result = LlamaRater(model_file, 2, 8192, fake_loader(WarmupScoresZero())).rate("T", "L", "P")
+
+    assert result.score == pytest.approx(3.0, abs=1e-3)
+    assert result.fallback is False
+
+
+def test_the_warm_up_happens_again_when_a_failed_load_is_tried_again(
+    model_file: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    class FailsOnce(FakeLlama):
+        def create_chat_completion(self, **kwargs):  # noqa: ANN003, ANN201
+            if not self.calls:
+                self.calls.append(kwargs)
+                raise RuntimeError("decode failed")
+            return super().create_chat_completion(**kwargs)
+
+    llama = FailsOnce()
+    loader = fake_loader(llama)
+    rater = LlamaRater(model_file, 2, 8192, loader)
+
+    with caplog.at_level("INFO", logger="wke_ml.rating"):
+        with pytest.raises(RatingUnavailable, match="did not warm up.*decode failed"):
+            rater.rate("T", "L", "P")
+    assert len(llama.calls) == 1
+    assert [r.levelname for r in caplog.records if "warm-up" in r.getMessage()] == ["ERROR"]
+    assert "rating model loaded" not in caplog.text
+
+    result = rater.rate("T", "L", "P")
+
+    assert result.fallback is False
+    assert loader.loads == 2  # type: ignore[attr-defined]
+    assert len(llama.calls) == 3  # the failed warm-up, the second warm-up, the real rating
+
+
+def test_a_failed_memory_check_does_not_warm_up(model_file: str, tmp_path: Path) -> None:
+    llama = FakeLlama()
+    root = _cgroup(tmp_path, **{"memory.max": str(3 * GIB)})
+
+    with pytest.raises(RatingUnavailable, match="memory limit"):
+        LlamaRater(model_file, 2, 8192, fake_loader(llama), 9 * GIB, root).rate("T", "L", "P")
+
+    assert llama.calls == []
+
+
+def test_a_model_with_unusable_digits_does_not_warm_up(model_file: str) -> None:
+    class NoDigits(FakeLlama):
+        def tokenize(self, text: bytes, add_bos: bool = True, special: bool = False) -> list[int]:
+            return [30, 31]
+
+    llama = NoDigits()
+
+    with pytest.raises(RatingUnavailable, match="not a single token"):
+        LlamaRater(model_file, 2, 8192, fake_loader(llama)).rate("T", "L", "P")
+
+    assert llama.calls == []

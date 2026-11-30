@@ -13,7 +13,8 @@ from wke.core import render
 from wke.core.models import Dossier, DossierView, Section
 from wke.core.models.budgets import BudgetTokens
 from wke.core.render.budget import FLAT_NOTICE
-from wke.core.render.header import PROVENANCE_NOTICE
+from wke.core.render.header import PROVENANCE_NOTICE, RATING_MODEL_NAME, SELECTION_NOTICE
+from wke.jobs.build.constants import RATING_MODEL_FILE
 
 CUT_NOTE = "more passage"
 
@@ -134,6 +135,23 @@ def test_the_cap_runs_across_both_groups_and_a_single_leftover_is_not_pluralised
 def test_the_provenance_notice_does_not_claim_sections_say_so() -> None:
     assert "says so" not in PROVENANCE_NOTICE and "say so" not in PROVENANCE_NOTICE
     assert PROVENANCE_NOTICE in _markdown(_small())
+
+
+def _selected(selection: str | None) -> str:
+    dossier = _small()
+    view = render.build_view(dossier, 32000, make_freshness(dossier), make_links(dossier), False)
+    build = view.build.model_copy(update={"selection": selection})
+    return render.render_markdown(view.model_copy(update={"build": build}), False, lean=False)
+
+
+def test_the_rating_selection_is_named_in_the_markdown() -> None:
+    assert SELECTION_NOTICE in _selected("rating")
+    assert SELECTION_NOTICE not in _selected("relevance")
+    assert SELECTION_NOTICE not in _selected(None)
+
+
+def test_the_selection_notice_names_the_stored_rating_model() -> None:
+    assert RATING_MODEL_NAME in RATING_MODEL_FILE
 
 
 def _fixture_with_states() -> Dossier:
