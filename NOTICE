@@ -17,10 +17,22 @@ JavaScript libraries
   which the site serves at /third-party-licenses.txt.
 
 Model weights
-  The wke-ml image contains sentence-transformers/all-MiniLM-L6-v2 and
-  sshleifer/distilbart-cnn-6-6, licensed under the Apache License 2.0.
-  backend/ml/licenses/ holds the licence and the details, and the image
-  carries them in /models/licenses/.
+  The published wke-ml image contains sentence-transformers/all-MiniLM-L6-v2,
+  sshleifer/distilbart-cnn-6-6 and unsloth/gemma-4-E4B-it-GGUF (a quantisation
+  of google/gemma-4-E4B-it), licensed under the Apache License 2.0.
+  backend/ml/licenses/ holds the licence and the details, and the image carries
+  them in /models/licenses/.
+
+Model runtime
+  The wke-ml image runs the Gemma file with llama-cpp-python 0.3.36, installed
+  from the project's prebuilt Linux wheel. The wheel's licence file (MIT,
+  Copyright (c) 2023 Andrei Betlen) is in the image, in the licenses folder of
+  the package's dist-info. The wheel bundles the libraries of llama.cpp (MIT,
+  Copyright (c) 2023-2026 The ggml authors; the licence is in
+  backend/ml/licenses/llama.cpp-LICENSE.txt and the image carries it in
+  /models/licenses/) and libgomp from GCC (GNU General Public License version 3
+  or later, with the GCC Runtime Library Exception version 3.1, as the header of
+  GCC's libgomp.h states).
 
 Wikipedia content
   Text from English Wikipedia is licensed under CC BY-SA 4.0

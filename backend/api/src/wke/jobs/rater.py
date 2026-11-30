@@ -42,7 +42,7 @@ REAP_INTERVAL_SECONDS = 30.0
 REDIS_ERROR_PAUSE_SECONDS = 1.0
 HEARTBEAT_FAILURES_ALLOWED = 3
 # Outcomes after which the revision is queued again; any other outcome is final.
-_RETRIED = ("ml_unavailable", "deadline")
+_RETRIED = ("ml_unavailable", "deadline", "write_failed")
 
 
 class _StageEnd(Exception):
@@ -63,9 +63,10 @@ class _HeartbeatLost(_ClaimLost):
 
 @dataclass
 class _Attempt:
-    """Progress of one attempt: how many passages got a new score."""
+    """Scores of one attempt: new_scores are stored, unsaved are rated but not yet written."""
 
     new_scores: int = 0
+    unsaved: int = 0
 
 
 @dataclass(frozen=True)
@@ -374,16 +375,31 @@ class Rater:
             scores[chunk.id] = await self._rate_passage(
                 dossier.topic.title, lead, chunk.id, chunk.text.strip()
             )
-            if not await self._store(key, scores, done=False):
+            attempt.unsaved += 1
+            if not await self._store(key, scores, done=False, attempt=attempt):
                 return
-            attempt.new_scores += 1
-        await self._store(key, scores, done=True)
+        await self._store(key, scores, done=True, attempt=attempt)
 
-    async def _store(self, key: str, scores: dict[str, float | None], done: bool) -> bool:
+    async def _store(
+        self, key: str, scores: dict[str, float | None], done: bool, attempt: _Attempt
+    ) -> bool:
         """Write the rating document; an unfinished one never replaces a finished one.
+
+        A failed write of an unfinished document is only logged: the scores stay in memory and
+        the next write carries them. A failed write of the finished document ends the stage.
+        The attempt counts a new score only once a write that carries it succeeded.
+
+        Args:
+            key: Redis key of the rating document.
+            scores: Every score known so far, by passage id.
+            done: Whether this is the finished document.
+            attempt: The attempt to credit with the scores this write stores.
 
         Returns:
             bool: False when a finished document was already stored and nothing was written.
+
+        Raises:
+            _StageEnd: the write of the finished document failed.
         """
         if not done:
             current = parse_document(await self._redis.get(key))
@@ -392,7 +408,16 @@ class Rater:
         document = RatingDocument(
             prompt_sha256=RATING_PROMPT_SHA256, model=RATING_MODEL, done=done, scores=scores
         )
-        await self._redis.set(key, document.model_dump_json(), ex=keys.DOSSIER_TTL_SECONDS)
+        written = await self._redis.set(
+            key, document.model_dump_json(), ex=keys.DOSSIER_TTL_SECONDS
+        )
+        if not written:
+            logger.warning("rating document write failed done=%s key=%s", done, key)
+            if done:
+                raise _StageEnd("write_failed")
+        else:
+            attempt.new_scores += attempt.unsaved
+            attempt.unsaved = 0
         return True
 
     async def _rate_passage(self, title: str, lead: str, chunk_id: str, text: str) -> float | None:

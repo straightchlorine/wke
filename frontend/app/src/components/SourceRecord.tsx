@@ -176,6 +176,15 @@ export function SourceRecord({
           })}
         </div>
       </div>
+      {/* The dashed border and model tint mark the passage choice as model output, as ModelPanel does. */}
+      {dossier.build.selection === "rating" ? (
+        <p
+          role="note"
+          className="mt-2 border-(length:--hairline) border-dashed border-rule-strong bg-model p-2 text-12 text-ink-2"
+        >
+          Passages chosen by a model rating (gemma-4-E4B-it).
+        </p>
+      ) : null}
     </aside>
   );
 }

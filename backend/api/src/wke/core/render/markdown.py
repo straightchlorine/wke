@@ -9,7 +9,7 @@ from wke.core.pack.owners import chunk_kind
 from wke.core.render.budget import FLAT_NOTICE, budget_line, holds_whole_article, opening_note
 from wke.core.render.defaults import DEFAULT_INCLUDE_SUMMARIES
 from wke.core.render.escape import escape_inline_markup, neutralise
-from wke.core.render.header import PROVENANCE_NOTICE
+from wke.core.render.header import PROVENANCE_NOTICE, SELECTION_NOTICE
 from wke.core.render.labels import SUMMARY_LABEL, heading_prefix, subsection_heading_prefix
 from wke.core.render.leftout import left_out_header
 from wke.core.render.notes import summary_notice, tables_left_out_line
@@ -68,10 +68,7 @@ def header_lines(view: DossierView, layout: SectionLayout, links: bool = False) 
         links: whether the Markdown carries inline links.
 
     Returns:
-        list[str]: title, pinning line, budget line, the flat-budget notice
-        when the pack holds the whole article (otherwise the opening-passages
-        note), the optional "Left out:" line
-        and the provenance notice, each followed by a blank line.
+        list[str]: the header lines, each followed by a blank line.
     """
     pin = seed_pin(view)
     lines = [
@@ -90,6 +87,8 @@ def header_lines(view: DossierView, layout: SectionLayout, links: bool = False) 
     if header:
         lines.extend([header, ""])
     lines.extend([PROVENANCE_NOTICE, ""])
+    if view.build.selection == "rating":
+        lines.extend([SELECTION_NOTICE, ""])
     return lines
 
 

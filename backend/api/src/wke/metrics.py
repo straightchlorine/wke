@@ -65,8 +65,8 @@ SUMMARY_STATE_TOTAL = Counter(
 )
 RATING_STAGE_TOTAL = Counter(
     "wke_rating_stage_total",
-    "Rating stage attempts by outcome: done, deadline, ml_unavailable, mismatch, "
-    "dossier_gone, superseded, claimed.",
+    "Rating stage attempts by outcome: done, deadline, ml_unavailable, write_failed, "
+    "mismatch, dossier_gone, superseded, claimed.",
     ["outcome"],
 )
 WATCHER_CONNECTED = Gauge(

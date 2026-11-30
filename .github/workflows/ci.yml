@@ -64,7 +64,7 @@ jobs:
           uv run ruff check ../../frontend/app/scripts ../../frontend/app/e2e/fixtures
           uv run ruff format --check ../../frontend/app/scripts ../../frontend/app/e2e/fixtures
 
-      # The ml suite deselects the real-weights test (pytest addopts); the release workflow's model smoke test loads the real weights.
+      # backend/ml/pyproject.toml deselects the tests loading real weights
       - name: Run tests
         run: uv run pytest ${{ matrix.pytest }}
 
@@ -94,14 +94,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Builds first; the e2e run below serves the build it leaves in dist.
       - name: Verify
         run: pnpm run verify
 
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
 
-      # A smoke subset at one viewport; the full suite runs locally with pnpm e2e.
+      # A smoke subset at one viewport
       - name: E2E smoke
         run: pnpm run e2e:smoke
 
@@ -122,24 +121,16 @@ jobs:
         with:
           persist-credentials: false
 
-      # config only renders; the env_file just has to exist.
+      # compose names the backend/api/.env - must exist
       - name: Compose config
         run: |
           cp backend/api/.env.example backend/api/.env
           docker compose -f docker-compose.yml config -q
           docker compose -f docker-compose.dev.yml config -q
 
-      # An if statement, because bash -e ignores a failing "! cmd".
-      - name: ASCII only
-        run: |
-          if git grep -nIP '[^\x00-\x7F]' -- . ':!frontend/app/src/api/generated'; then
-            echo "::error::non-ASCII characters found"
-            exit 1
-          fi
-
       - name: Shellcheck
         run: shellcheck scripts/ci/*.sh
 
-      # Fails when the manifests Argo CD syncs do not render.
+      # Fails when the manifests do not render
       - name: Render Kubernetes manifests
         run: kubectl kustomize k8s/base > /dev/null

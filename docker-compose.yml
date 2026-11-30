@@ -42,7 +42,11 @@ services:
       start_period: 15s
 
   ml:
-    build: ./backend/ml
+    # Leaves the 5 GB rating model out of the image; POST /v1/rate answers 503.
+    build:
+      context: ./backend/ml
+      args:
+        RATING_MODEL: without
     image: ghcr.io/straightchlorine/wke-ml:latest
     ports:
       - "8001:8000"

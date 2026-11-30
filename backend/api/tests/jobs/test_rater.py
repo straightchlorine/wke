@@ -77,7 +77,7 @@ class Ml:
 
 
 def _outcomes() -> dict[str, float]:
-    names = ("done", "deadline", "ml_unavailable", "mismatch", "dossier_gone")
+    names = ("done", "deadline", "ml_unavailable", "write_failed", "mismatch", "dossier_gone")
     return {
         n: REGISTRY.get_sample_value("wke_rating_stage_total", {"outcome": n}) or 0.0 for n in names
     }
@@ -1023,3 +1023,132 @@ async def test_a_claim_that_cannot_be_written_gives_the_item_back(
 
     assert "rating claim could not be written" in caplog.text
     assert await _is_done(redis_client)
+
+
+# --- a lost write of the rating document: RedisClient.set returns False instead of raising ---
+
+
+def _lose_document_writes(
+    redis_client: RedisClient, monkeypatch: pytest.MonkeyPatch, lose: Callable[[bool, int], bool]
+) -> None:
+    """Make RedisClient.set refuse some writes of the rating document, as it does when Redis fails.
+
+    lose gets whether the write is the finished document and the 1-based number of this write
+    among the writes of the document; True drops the write and returns False.
+    """
+    real = redis_client.set
+    seen = [0]
+
+    async def flaky(key: str, value: str, *args: Any, **kwargs: Any) -> bool:
+        if key == KEY:
+            seen[0] += 1
+            if lose(json.loads(value)["done"], seen[0]):
+                return False
+        return await real(key, value, *args, **kwargs)
+
+    monkeypatch.setattr(redis_client, "set", flaky)
+
+
+async def test_a_lost_final_write_ends_the_stage_for_a_retry_that_only_has_to_finish(
+    redis_client: RedisClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="wke.jobs.rater")
+    await seed_dossier(redis_client, DOSSIER)
+    await _lock_and_queue(redis_client)
+    final_writes: list[int] = []
+
+    def lose(done: bool, _number: int) -> bool:
+        if done:
+            final_writes.append(1)
+        return done and len(final_writes) == 1
+
+    _lose_document_writes(redis_client, monkeypatch, lose)
+    ml = Ml()
+    before = _outcomes()
+
+    await _run(redis_client, ml, RatingConfig(enabled=True, retry_backoff_seconds=0))
+
+    after = _outcomes()
+    assert after["write_failed"] == before["write_failed"] + 1
+    assert after["done"] == before["done"] + 1
+    assert "rating document write failed done=True" in caplog.text
+    assert "outcome=write_failed" in caplog.text
+    assert len(final_writes) == 2
+    # The retry rated nothing: one call per passage in all, from the first attempt.
+    assert [b["passages"][0]["id"] for b in ml.bodies()] == [c.id for c in PROSE]
+    document = await _stored(redis_client)
+    assert document.done is True
+    assert set(document.scores) == {c.id for c in PROSE}
+
+
+async def test_a_final_write_that_stays_lost_is_retried_until_the_attempts_run_out(
+    redis_client: RedisClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    await seed_dossier(redis_client, DOSSIER)
+    await _lock_and_queue(redis_client)
+    _lose_document_writes(redis_client, monkeypatch, lambda done, _number: done)
+    ml = Ml()
+    before = _outcomes()
+
+    await _run(
+        redis_client, ml, RatingConfig(enabled=True, retry_backoff_seconds=0, max_attempts=3)
+    )
+
+    # The first attempt stored scores, so it does not count against the attempts.
+    assert _outcomes()["write_failed"] == before["write_failed"] + 4
+    assert _outcomes()["done"] == before["done"]
+    assert len(ml.requests) == len(PROSE)
+    document = await _stored(redis_client)
+    assert document.done is False
+    assert set(document.scores) == {c.id for c in PROSE}
+    assert "rating given up" in caplog.text
+    assert await redis_client.get(LOCK) is None
+    assert await redis_client.llen(keys.QUEUE_RATE) == 0
+
+
+async def test_a_lost_write_of_an_unfinished_document_is_made_up_by_the_next_one(
+    redis_client: RedisClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await seed_dossier(redis_client, DOSSIER)
+    await redis_client.rpush(keys.QUEUE_RATE, ITEM)
+    lost: list[int] = []
+
+    def lose(done: bool, number: int) -> bool:
+        if not done and number == 2:
+            lost.append(number)
+            return True
+        return False
+
+    _lose_document_writes(redis_client, monkeypatch, lose)
+    ml = Ml()
+    before = _outcomes()
+
+    await _run(redis_client, ml)
+
+    assert lost == [2]
+    after = _outcomes()
+    assert after["done"] == before["done"] + 1
+    assert after["write_failed"] == before["write_failed"]
+    assert len(ml.requests) == len(PROSE)
+    document = await _stored(redis_client)
+    assert document.done is True
+    assert set(document.scores) == {c.id for c in PROSE}
+    assert await redis_client.llen(keys.QUEUE_RATE) == 0
+
+
+async def test_writes_that_are_all_lost_do_not_reset_the_attempts_so_the_stage_gives_up(
+    redis_client: RedisClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    await seed_dossier(redis_client, DOSSIER)
+    await _lock_and_queue(redis_client)
+    _lose_document_writes(redis_client, monkeypatch, lambda _done, _number: True)
+    ml = Ml()
+    config = RatingConfig(enabled=True, retry_backoff_seconds=0, max_attempts=3)
+
+    async with asyncio.timeout(SAFETY_NET_SECONDS):
+        await _run(redis_client, ml, config)
+
+    assert "rating given up" in caplog.text
+    assert await redis_client.get(LOCK) is None
+    assert await redis_client.llen(keys.QUEUE_RATE) == 0
+    assert len(ml.requests) == 3 * len(PROSE)
