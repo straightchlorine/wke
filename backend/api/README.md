@@ -8,7 +8,9 @@ trending entrypoints.
 - `GET/POST /api/v1/dossiers`, `GET .../{page_id}[.md]`,
   `GET .../{page_id}/rev/{rev_id}`, `GET /api/v1/search`
 - `GET /api/v1/jobs/{job_id}`, `/trending`, `/live`, `/status`
-- `GET /healthz`, `/readyz`, `/metrics`, `/llms.txt`
+- `GET /healthz`, `/readyz`, `/metrics`, `/llms.txt`, `/sitemap.xml`
+- `GET /t`, `/t/{title}`: the app's `index.html` with the dossier's own title, description,
+  canonical link, JSON-LD and first text (stored dossiers only, never builds); not in the OpenAPI contract.
 - `/mcp`: tools `search_topics`, `get_dossier`, `get_trending`;
   read-only, no auth, 30/min per IP.
 
@@ -50,6 +52,7 @@ See `.env.example`; a variable with no default is required.
 | `WIKIMEDIA_EVENTSTREAMS_URL` | required | EventStreams endpoint (watcher) |
 | `WIKIFEEDS_URL` | required | Wikifeeds base URL (trending) |
 | `ML_URL` | required | wke-ml base URL |
+| `WEB_URL` | required | wke-web base URL; `GET /t/{slug}` reads its `index.html` |
 | `REDIS_URL` | required | Redis URL: cache, queue, counters |
 | `PUBLIC_HOST` | required | Public hostname; also MCP allowed host |
 | `WKE_CONTACT_EMAIL` | required | Contact in the Wikimedia User-Agent |

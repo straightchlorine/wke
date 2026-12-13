@@ -13,9 +13,14 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 
-from wke.api.constants import ML_HTTP_TIMEOUT_SECONDS, WORKER_SHUTDOWN_TIMEOUT_SECONDS
+from wke.api.constants import (
+    ML_HTTP_TIMEOUT_SECONDS,
+    WEB_HTTP_TIMEOUT_SECONDS,
+    WORKER_SHUTDOWN_TIMEOUT_SECONDS,
+)
 from wke.api.mcp_server import build_mcp_server
 from wke.api.probes import ml_probe_loop
+from wke.api.shell import ShellSource
 from wke.clients.ml import MLClient
 from wke.clients.redis import RedisClient, RedisFactory
 from wke.clients.user_agent import build_user_agent
@@ -166,6 +171,7 @@ def build_lifespan(
     wikimedia_http_client: httpx.AsyncClient | None,
     ml_http_client: httpx.AsyncClient | None,
     start_worker: bool,
+    web_http_client: httpx.AsyncClient | None = None,
 ) -> Callable[[FastAPI], contextlib.AbstractAsyncContextManager[None]]:
     """Build the lifespan context manager of the application.
 
@@ -175,6 +181,7 @@ def build_lifespan(
         wikimedia_http_client: pre-built client for WikimediaClient, or None.
         ml_http_client: pre-built client for MLClient, or None.
         start_worker: False to skip the in-process Worker.
+        web_http_client: pre-built client for the app shell of wke-web, or None.
 
     Returns:
         Callable[[FastAPI], contextlib.AbstractAsyncContextManager[None]]: the
@@ -192,12 +199,16 @@ def build_lifespan(
             base_url=str(cfg.ml_url), timeout=ML_HTTP_TIMEOUT_SECONDS
         )
         ml = MLClient(ml_http)
+        web_http = web_http_client or httpx.AsyncClient(
+            base_url=str(cfg.web_url), timeout=WEB_HTTP_TIMEOUT_SECONDS
+        )
         wikimedia, job_queue, service = _build_service(cfg, redis, wm_http)
 
         app.state.redis = redis
         app.state.ml = ml
         app.state.job_queue = job_queue
         app.state.service = service
+        app.state.shell = ShellSource(web_http)
         app.state.ml_ready = False
         app.state.ml_ready_checked_at = None
 
@@ -214,6 +225,7 @@ def build_lifespan(
                 app.state.ready = False
                 await _stop_tasks(worker_task, ml_probe_task)
                 await ml_http.aclose()
+                await web_http.aclose()
                 await wm_http.aclose()
                 await redis.aclose()
 

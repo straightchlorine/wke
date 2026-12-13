@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 from wke.clients.redis import RedisClient
 from wke.clients.wikimedia import WikimediaClient
@@ -72,6 +73,30 @@ class ServiceBase:
     def table_repack(self) -> bool:
         """Whether a 2000 view may trade passages for table rows and list items (TABLE_REPACK)."""
         return self._table_repack
+
+    async def _cached_page_id(self, normalized: str) -> int | None:
+        """Read a title's page id from the cached Wikimedia lookup, calling nothing.
+
+        Args:
+            normalized: the normalized article title.
+
+        Returns:
+            int | None: the page id, or None when no lookup is cached, the page is
+            missing, or the cached value is not a page record.
+        """
+        cached = await self._redis.get(keys.wm_resolve(normalized))
+        if cached is None:
+            return None
+
+        try:
+            page = json.loads(cached)
+        except ValueError:
+            return None
+        if not isinstance(page, dict) or page.get("missing"):
+            return None
+
+        page_id = page.get("pageid")
+        return page_id if isinstance(page_id, int) else None
 
     async def _dossier_state(self, page_id: int) -> DossierState:
         """Read one page's dossier state; see `_dossier_states`.

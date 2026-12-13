@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime
 
 import pytest
 
 from tests.factories.dossier import make_fixture_dossier
+from tests.support.constants import PIPELINE_VERSION
 from tests.support.services import make_service, seed_dossier
 from wke.clients.redis import RedisClient
 from wke.core import keys
@@ -114,3 +116,79 @@ async def test_markdown_format_returns_the_rendered_text(redis_client: RedisClie
     assert isinstance(markdown, str)
     assert isinstance(view, DossierView)
     assert DOSSIER.topic.title in markdown
+
+
+async def test_the_stored_dossier_of_a_title_is_read_from_the_built_titles_index(
+    redis_client: RedisClient,
+) -> None:
+    await seed_dossier(redis_client, DOSSIER)
+    await redis_client.hset(keys.TRACKED_PAGE_IDS, DOSSIER.topic.title, str(PAGE_ID))
+
+    stored = await make_service(redis_client).get_stored_dossier_for_title("jesus")
+
+    assert stored == DOSSIER
+
+
+async def test_a_title_missing_from_the_index_is_found_through_the_cached_resolve(
+    redis_client: RedisClient,
+) -> None:
+    await seed_dossier(redis_client, DOSSIER)
+    resolved = json.dumps({"pageid": PAGE_ID})
+    await redis_client.set(keys.wm_resolve("Redirect title"), resolved)
+    await redis_client.set(keys.wm_resolve("Missing page"), json.dumps({"missing": True}))
+
+    service = make_service(redis_client)
+
+    assert await service.get_stored_dossier_for_title("Redirect_title") == DOSSIER
+    assert await service.get_stored_dossier_for_title("Missing page") is None
+    assert await service.get_stored_dossier_for_title("Never seen") is None
+
+
+@pytest.mark.parametrize("cached", ["{not json", "[]", '"x"', '{"pageid": "12"}', "null"])
+async def test_a_corrupt_cached_resolve_reads_as_no_stored_dossier(
+    redis_client: RedisClient, cached: str
+) -> None:
+    await seed_dossier(redis_client, DOSSIER)
+    await redis_client.set(keys.wm_resolve("Corrupt"), cached)
+    service = make_service(redis_client)
+
+    assert await service.get_stored_dossier_for_title("Corrupt") is None
+    assert await service.peek_dossier_state_for_title("Corrupt") is None
+
+
+@pytest.mark.parametrize("title", ["", "Bad|Title", "x" * 300])
+async def test_an_invalid_title_has_no_stored_dossier(
+    redis_client: RedisClient, title: str
+) -> None:
+    assert await make_service(redis_client).get_stored_dossier_for_title(title) is None
+
+
+async def test_an_unreadable_or_foreign_dossier_is_not_returned(
+    redis_client: RedisClient,
+) -> None:
+    await redis_client.hset(keys.TRACKED_PAGE_IDS, DOSSIER.topic.title, str(PAGE_ID))
+    await seed_dossier(redis_client, DOSSIER)
+    await redis_client.set(keys.dossier(PAGE_ID, PINNED_REV_ID, PIPELINE_VERSION), "{not json")
+
+    service = make_service(redis_client)
+
+    assert await service.get_stored_dossier_for_title(DOSSIER.topic.title) is None
+    assert (
+        await make_service(redis_client, pipeline_version="other").get_stored_dossier_for_title(
+            DOSSIER.topic.title
+        )
+        is None
+    )
+
+
+async def test_reading_the_stored_dossier_of_a_stale_page_queues_no_rebuild(
+    redis_client: RedisClient,
+) -> None:
+    service = await _stale_page(redis_client)
+    await redis_client.hset(keys.TRACKED_PAGE_IDS, DOSSIER.topic.title, str(PAGE_ID))
+
+    stored = await service.get_stored_dossier_for_title(DOSSIER.topic.title)
+    await _let_background_tasks_run()
+
+    assert stored == DOSSIER
+    assert await redis_client.llen(keys.QUEUE_BACKGROUND) == 0

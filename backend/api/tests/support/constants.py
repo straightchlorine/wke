@@ -41,6 +41,7 @@ REQUIRED_ENV: dict[str, str] = {
     "WIKIMEDIA_EVENTSTREAMS_URL": "https://stream.wikimedia.org/v2/stream/recentchange",
     "WIKIFEEDS_URL": "https://en.wikipedia.org/api/rest_v1/feed/featured",
     "ML_URL": "http://wke-ml:8000",
+    "WEB_URL": "http://wke-web",
     "REDIS_URL": "redis://localhost:6379/0",
     "PUBLIC_HOST": "wke.piotrkrzysztof.dev",
     "WKE_CONTACT_EMAIL": "bot-traffic@wikimedia.org",

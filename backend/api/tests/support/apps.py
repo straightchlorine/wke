@@ -25,6 +25,7 @@ def make_app(
     *,
     wikimedia_http: httpx.AsyncClient | None = None,
     ml_http: httpx.AsyncClient | None = None,
+    web_http: httpx.AsyncClient | None = None,
     start_worker: bool = False,
 ) -> FastAPI:
     """Build a create_app() on fake_redis with a fresh in-memory limiter.
@@ -34,6 +35,7 @@ def make_app(
         settings: the Settings instance handed to the app.
         wikimedia_http: Wikimedia transport; fails the test if used when omitted.
         ml_http: wke-ml transport; fails the test if used when omitted.
+        web_http: wke-web transport; fails the test if used when omitted.
         start_worker: whether the lifespan starts the job worker.
 
     Returns:
@@ -49,6 +51,7 @@ def make_app(
         redis_factory=lambda url: fake_redis,
         wikimedia_http_client=wikimedia_http or never_called_http_client(),
         ml_http_client=ml_http or never_called_http_client(),
+        web_http_client=web_http or never_called_http_client(),
         limiter=Limiter(key_func=get_remote_address, storage_uri="memory://"),
         start_worker=start_worker,
     )

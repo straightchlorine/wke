@@ -193,12 +193,7 @@ class AdmitMixin(SearchMixin):
             tuple[int, DossierState] | None: (page_id, dossier_state) if the
             title's resolve result is cached; None otherwise.
         """
-        normalized = normalize_title(title)
-        cached = await self._redis.get(keys.wm_resolve(normalized))
-        if cached is None:
-            return None
-        page = json.loads(cached)
-        page_id = page.get("pageid") if page and not page.get("missing") else None
+        page_id = await self._cached_page_id(normalize_title(title))
         if page_id is None:
             return None
         return page_id, await self._dossier_state(page_id)

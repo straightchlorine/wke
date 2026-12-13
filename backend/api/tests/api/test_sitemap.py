@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 
 from tests.support.apps import app_client
 from tests.support.constants import FIXTURE_TITLE, FIXTURE_WIKI_TITLE
+from wke.api.seo import slug_path
 from wke.api.sitemap import render_sitemap
 from wke.core import keys
 from wke.core.models import DossierListItem
@@ -66,6 +67,21 @@ async def test_sitemap_lists_dossiers_and_escapes_titles() -> None:
     assert f"https://two.example.test/t/{FIXTURE_WIKI_TITLE}" in locs
     assert "https://two.example.test/t/AT%26T_%3CCorp%3E" in locs
     assert urls[4].findtext("s:lastmod", namespaces=NS) == "2026-09-01T12:30:05Z"
+
+
+async def test_sitemap_loc_equals_the_canonical_path_of_the_page() -> None:
+    # The page route writes its canonical with slug_path; a different encoding of "," or ":" would
+    # make the sitemap and the canonical two spellings of one URL.
+    title = "Mary, mother of Jesus: a title"
+    service = AsyncMock()
+    service.base_url = "https://three.example.test"
+    service.list_dossiers.return_value = ([_item(1, title)], None)
+
+    body = await render_sitemap(service)
+
+    locs = [u.findtext("s:loc", namespaces=NS) for u in ET.fromstring(body).findall("s:url", NS)]
+    assert f"https://three.example.test{slug_path(title)}" in locs
+    assert "https://three.example.test/t/Mary,_mother_of_Jesus:_a_title" in locs
 
 
 async def test_sitemap_caps_entries() -> None:

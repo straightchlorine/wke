@@ -15,7 +15,18 @@ from wke.api.mcp_mount import MCPDelegate
 from wke.api.middleware import install_request_middleware
 from wke.api.openapi_docs import custom_openapi
 from wke.api.ratelimit import build_limiter
-from wke.api.routes import dossiers, health, jobs, live, llmstxt, search, sitemap, status, trending
+from wke.api.routes import (
+    dossiers,
+    health,
+    jobs,
+    live,
+    llmstxt,
+    pages,
+    search,
+    sitemap,
+    status,
+    trending,
+)
 from wke.clients.redis import RedisFactory, default_redis_factory
 from wke.settings import Settings
 from wke.settings import settings as default_settings
@@ -26,6 +37,7 @@ def create_app(
     redis_factory: RedisFactory = default_redis_factory,
     wikimedia_http_client: httpx.AsyncClient | None = None,
     ml_http_client: httpx.AsyncClient | None = None,
+    web_http_client: httpx.AsyncClient | None = None,
     limiter: Limiter | None = None,
     start_worker: bool = True,
 ) -> FastAPI:
@@ -40,6 +52,8 @@ def create_app(
             WikimediaClient; tests inject one backed by MockTransport.
         ml_http_client: pre-built httpx.AsyncClient for MLClient; tests
             inject one backed by MockTransport.
+        web_http_client: pre-built httpx.AsyncClient for the app shell
+            fetched from wke-web; tests inject one backed by MockTransport.
         limiter: pre-built slowapi Limiter; tests inject one with
             `storage_uri="memory://"` so rate-limit tests never need a
             real Redis. Defaults to a Redis-backed Limiter from REDIS_URL.
@@ -51,7 +65,7 @@ def create_app(
     """
     cfg = app_settings or default_settings
     lifespan = build_lifespan(
-        cfg, redis_factory, wikimedia_http_client, ml_http_client, start_worker
+        cfg, redis_factory, wikimedia_http_client, ml_http_client, start_worker, web_http_client
     )
     app = FastAPI(title=API_TITLE, version=PACKAGE_VERSION, lifespan=lifespan)
 
@@ -74,6 +88,7 @@ def create_app(
     app.include_router(sitemap.build_router())
     app.include_router(search.build_router(limiter))
     app.include_router(dossiers.build_router(limiter))
+    app.include_router(pages.build_router(limiter))
     app.include_router(jobs.build_router(limiter))
     app.include_router(trending.build_router(limiter))
     app.include_router(live.build_router(limiter))
