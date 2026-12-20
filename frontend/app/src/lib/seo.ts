@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import type { DossierView } from "../api/dossier";
+import type { BuildPhase } from "./hooks/useDossier";
 import { leadSentence } from "./lede";
 import { AUTHOR, CONTRIBUTORS_2025, type Person } from "./people";
 
 const SITE_NAME = "WKE";
-const SITE_URL = "https://wke.piotrkrzysztof.dev";
+/** The public origin of the site, which every canonical and share URL is rooted at. */
+export const SITE_URL = "https://wke.piotrkrzysztof.dev";
 const OG_IMAGE = `${SITE_URL}/og.png`;
 const WEBSITE_ID = `${SITE_URL}/#website`;
 
@@ -31,6 +33,11 @@ export interface SeoInput {
   imageAlt?: string;
   /** Structured data for this page, written to a script with id "ld-page". */
   jsonLd?: object;
+  /**
+   * Leaves the head as it is: a page the server sent with its own head holds it while the page
+   * loads, so a placeholder title or description never replaces it.
+   */
+  hold?: boolean;
 }
 
 const IMAGE_ALT = "WKE: a Wikipedia topic as a cited dossier pinned to one revision";
@@ -101,6 +108,19 @@ export function dossierDescription(dossier: DossierView): string {
 }
 
 /**
+ * Returns the robots directive of a dossier page. It is noindex only once the page has settled in
+ * the error or unbuilt state, never while the dossier is still loading or building.
+ */
+export function dossierRobots(phase: BuildPhase): string {
+  return phase === "error" || phase === "unbuilt" ? "noindex,follow" : "index,follow";
+}
+
+/** Returns whether the server wrote this page's head: its robots tag is in the HTML it sent. */
+export function hasServerHead(): boolean {
+  return document.head.querySelector('meta[name="robots"]') !== null;
+}
+
+/**
  * Sets the page's title, meta tags, canonical link and JSON-LD in effects, and removes the optional
  * ones when the page unmounts or stops setting them.
  */
@@ -114,8 +134,13 @@ export function useSeo({
   modified,
   imageAlt = IMAGE_ALT,
   jsonLd,
+  hold = false,
 }: SeoInput) {
   useEffect(() => {
+    if (hold) {
+      return undefined;
+    }
+
     const fullTitle = suffix ? `${title} - ${SITE_NAME}` : title;
     const url = `${SITE_URL}${path}`;
     const indexable = !robots.includes("noindex");
@@ -126,43 +151,63 @@ export function useSeo({
     upsertMeta("property", "og:type", type);
     upsertMeta("property", "og:site_name", SITE_NAME);
     upsertMeta("property", "og:locale", "en_US");
+
     upsertMeta("property", "og:title", fullTitle);
     upsertMeta("property", "og:description", description);
     upsertMeta("property", "og:image", OG_IMAGE);
     upsertMeta("property", "og:image:width", "1200");
     upsertMeta("property", "og:image:height", "630");
     upsertMeta("property", "og:image:alt", imageAlt);
+
     upsertMeta("name", "twitter:card", "summary_large_image");
     upsertMeta("name", "twitter:title", fullTitle);
     upsertMeta("name", "twitter:description", description);
     upsertMeta("name", "twitter:image", OG_IMAGE);
     upsertMeta("name", "twitter:image:alt", imageAlt);
+
     if (indexable) {
       upsertMeta("property", "og:url", url);
       upsertLink("canonical", url);
+    } else {
+      removeMeta("property", "og:url");
+      removeLink("canonical");
     }
+
     if (type === "article" && modified) {
       upsertMeta("property", "article:modified_time", modified);
+    } else {
+      removeMeta("property", "article:modified_time");
     }
+
     return () => {
       removeMeta("property", "og:url");
       removeMeta("property", "article:modified_time");
       removeLink("canonical");
     };
-  }, [title, description, path, suffix, robots, type, modified, imageAlt]);
+  }, [title, description, path, suffix, robots, type, modified, imageAlt, hold]);
 
   const ld = jsonLd === undefined ? null : JSON.stringify(jsonLd);
   useEffect(() => {
-    if (ld === null) {
+    if (hold) {
       return undefined;
     }
-    const script = document.createElement("script");
+
+    if (ld === null) {
+      document.head.querySelector(`script#${LD_PAGE_ID}`)?.remove();
+      return undefined;
+    }
+
+    // The server may have written this script already; reuse it, so the page has one.
+    const script =
+      document.head.querySelector<HTMLScriptElement>(`script#${LD_PAGE_ID}`) ??
+      document.createElement("script");
     script.type = "application/ld+json";
     script.id = LD_PAGE_ID;
     script.textContent = ld;
     document.head.appendChild(script);
+
     return () => script.remove();
-  }, [ld]);
+  }, [ld, hold]);
 }
 
 /** The about page's description, kept here so the head and the tests share it. */

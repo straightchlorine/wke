@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { renderHook } from "@testing-library/react";
 import type { DossierView } from "../api/dossier";
 import { loadDossier } from "../test/fixtures";
@@ -8,12 +8,17 @@ import {
   clipDescription,
   dossierDescription,
   dossierJsonLd,
+  dossierRobots,
+  hasServerHead,
   homeJsonLd,
+  SITE_URL,
   useSeo,
   WEBSITE_JSON_LD,
   type SeoInput,
 } from "./seo";
 
+// The examples of clipDescription, dossierDescription and dossierJsonLd below are pinned by the same
+// values in backend/api/tests/api/test_seo.py, which checks the page the server sends. Change both.
 const base = loadDossier();
 
 function dossier(description: string | undefined, lead: string, rev = 42): DossierView {
@@ -125,6 +130,99 @@ describe("useSeo", () => {
     const { unmount } = renderHook(() => useSeo({ title: "x", path: "/x", jsonLd: { a: 1 } }));
     expect(document.getElementById("ld-page")?.textContent).toBe('{"a":1}');
     unmount();
+    expect(document.getElementById("ld-page")).toBeNull();
+  });
+});
+
+describe("dossierRobots", () => {
+  it.each([
+    ["resolving", "index,follow"],
+    ["building", "index,follow"],
+    ["built", "index,follow"],
+    ["unbuilt", "noindex,follow"],
+    ["error", "noindex,follow"],
+  ] as const)("the %s phase is %s", (phase, expected) => {
+    expect(dossierRobots(phase)).toBe(expected);
+  });
+});
+
+function serverHead() {
+  const robots = document.createElement("meta");
+  robots.setAttribute("name", "robots");
+  robots.setAttribute("content", "index,follow");
+  const title = document.createElement("title");
+  title.textContent = "Ada - WKE";
+  const ld = document.createElement("script");
+  ld.type = "application/ld+json";
+  ld.id = "ld-page";
+  ld.textContent = '{"server":true}';
+  document.head.append(robots, title, ld);
+  document.title = "Ada - WKE";
+}
+
+function clearServerHead() {
+  document.head
+    .querySelectorAll(
+      'meta[name="robots"], meta[property="og:url"], meta[property="article:modified_time"], link[rel="canonical"], title, script#ld-page',
+    )
+    .forEach((el) => {
+      el.remove();
+    });
+}
+
+describe("a head the server sent", () => {
+  beforeEach(clearServerHead);
+  afterEach(clearServerHead);
+
+  it("is told apart by its robots tag", () => {
+    expect(hasServerHead()).toBe(false);
+    serverHead();
+    expect(hasServerHead()).toBe(true);
+  });
+
+  it("is left alone while the page holds, and replaced once it stops", () => {
+    serverHead();
+    const props: SeoInput = { title: "Ada", path: "/t/Ada", jsonLd: { a: 1 } };
+    const held: SeoInput = { ...props, title: "Resolving", robots: "noindex", hold: true };
+    const { rerender } = renderHook((p: SeoInput) => useSeo(p), {
+      initialProps: held,
+    });
+    expect(document.title).toBe("Ada - WKE");
+    expect(meta("name", "robots")).toBe("index,follow");
+    expect(canonical()).toBeNull();
+    expect(document.getElementById("ld-page")?.textContent).toBe('{"server":true}');
+
+    rerender({ ...props, hold: false });
+    expect(document.title).toBe("Ada - WKE");
+    expect(canonical()?.getAttribute("href")).toBe(`${SITE_URL}/t/Ada`);
+    expect(document.querySelectorAll("script#ld-page")).toHaveLength(1);
+    expect(document.getElementById("ld-page")?.textContent).toBe('{"a":1}');
+  });
+
+  it("drops the server's canonical and JSON-LD when the page settles as noindex", () => {
+    serverHead();
+    const link = document.createElement("link");
+    link.rel = "canonical";
+    link.href = `${SITE_URL}/t/Ada`;
+    const url = document.createElement("meta");
+    url.setAttribute("property", "og:url");
+    url.content = `${SITE_URL}/t/Ada`;
+    const modified = document.createElement("meta");
+    modified.setAttribute("property", "article:modified_time");
+    modified.content = "2026-01-01T00:00:00Z";
+    document.head.append(link, url, modified);
+    const held: SeoInput = { title: "Ada", path: "/t/Ada", robots: "noindex", hold: true };
+    const { rerender } = renderHook((p: SeoInput) => useSeo(p), {
+      initialProps: held,
+    });
+    expect(canonical()).not.toBeNull();
+    expect(document.getElementById("ld-page")?.textContent).toBe('{"server":true}');
+
+    rerender({ ...held, hold: false });
+    expect(meta("name", "robots")).toBe("noindex");
+    expect(canonical()).toBeNull();
+    expect(meta("property", "og:url")).toBeNull();
+    expect(meta("property", "article:modified_time")).toBeNull();
     expect(document.getElementById("ld-page")).toBeNull();
   });
 });
