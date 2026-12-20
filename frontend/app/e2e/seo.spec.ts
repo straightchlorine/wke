@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { SITE_URL } from "../src/lib/seo";
 import { buildButton, test, expect, only } from "./support";
 
 async function themeColors(page: Page): Promise<string[]> {
@@ -63,6 +64,15 @@ async function readHead(page: Page): Promise<Head> {
       ldTypes: types,
     };
   });
+}
+
+/** Returns a promise that stays pending until release is called. */
+function openGate(): { gate: Promise<void>; release: () => void } {
+  const opener: { open?: () => void } = {};
+  const gate = new Promise<void>((resolve) => {
+    opener.open = resolve;
+  });
+  return { gate, release: () => opener.open?.() };
 }
 
 test.describe("Per-route metadata", only("desktop-1440"), () => {
@@ -172,6 +182,70 @@ test.describe("Per-route metadata", only("desktop-1440"), () => {
     expect(head.ldTypes).toEqual([]);
   });
 
+  test("a dossier that is still loading is not declared noindex", async ({ page }) => {
+    const { gate, release } = openGate();
+    await page.route("**/api/v1/**", async (route) => {
+      await gate;
+      await route.fallback();
+    });
+
+    await page.goto("/t/Jesus");
+    await expect.poll(async () => (await readHead(page)).robots).toBe("index,follow");
+    expect((await readHead(page)).canonical).toBe(`${SITE_URL}/t/Jesus`);
+
+    release();
+    await expect
+      .poll(async () => (await readHead(page)).ldTypes)
+      .toEqual(["Article", "BreadcrumbList"]);
+    expect((await readHead(page)).robots).toBe("index,follow");
+  });
+
+  test("the head the server sent is kept while the dossier loads, with one JSON-LD", async ({
+    page,
+  }) => {
+    const serverHead = [
+      "<title>Jesus - WKE</title>",
+      '<meta name="description" content="Server description." />',
+      '<meta name="robots" content="index,follow" />',
+      `<link rel="canonical" href="${SITE_URL}/t/Jesus" />`,
+      '<script type="application/ld+json" id="ld-page">{"@graph":[{"@type":"Server"}]}</script>',
+    ].join("");
+    await page.route("**/t/Jesus", async (route) => {
+      if (route.request().resourceType() !== "document") {
+        await route.fallback();
+        return;
+      }
+      const response = await route.fetch();
+      // The server drops the shell's own copies of the tags it writes.
+      const html = (await response.text())
+        .replace(/<title>.*?<\/title>/, "")
+        .replace(/<meta\s+name="description"[^>]*>/, "");
+      await route.fulfill({ response, body: html.replace("</head>", `${serverHead}</head>`) });
+    });
+    const { gate, release } = openGate();
+    await page.route("**/api/v1/**", async (route) => {
+      await gate;
+      await route.fallback();
+    });
+
+    await page.goto("/t/Jesus");
+    await expect(page.locator("#root")).toBeAttached();
+    await expect(page).toHaveTitle("Jesus - WKE");
+    let head = await readHead(page);
+    expect(head.description).toBe("Server description.");
+    expect(head.robots).toBe("index,follow");
+    expect(head.ldTypes).toEqual(["Server"]);
+
+    release();
+    await expect
+      .poll(async () => (await readHead(page)).ldTypes)
+      .toEqual(["Article", "BreadcrumbList"]);
+    head = await readHead(page);
+    expect(head.canonical).toBe(`${SITE_URL}/t/Jesus`);
+    expect(head.description).not.toBe("Server description.");
+    await expect(page.locator("script#ld-page")).toHaveCount(1);
+  });
+
   test("an unknown path is noindex, titled Page not found and has no canonical", async ({
     page,
     open,
@@ -226,5 +300,43 @@ test.describe("Shell metadata", () => {
         await expect.poll(() => themeColors(page)).toEqual([dark, dark]);
       },
     );
+  });
+});
+
+/** Returns where a heading starts and how tall it is; its width depends on the loaded font. */
+async function placeOf(page: Page, selector: string) {
+  const box = await page.locator(selector).boundingBox();
+  return box && { x: Math.round(box.x), y: Math.round(box.y), height: Math.round(box.height) };
+}
+
+test.describe("Dossier text sent by the server", () => {
+  test("the title sits where the page's own title comes, at every width", async ({ page }) => {
+    await page.route("**/t/Jesus", async (route) => {
+      if (route.request().resourceType() !== "document") {
+        await route.fallback();
+        return;
+      }
+      const response = await route.fetch();
+      const html = (await response.text()).replace(
+        '<div id="root"></div>',
+        '<div id="root"><article><h1>Jesus</h1><p>Server text.</p></article></div>',
+      );
+      await route.fulfill({ response, body: html });
+    });
+    // The app's script is held back, so the text the server sent stays on screen.
+    const { gate, release } = openGate();
+    await page.route("**/assets/*.js", async (route) => {
+      await gate;
+      await route.fallback();
+    });
+
+    await page.goto("/t/Jesus", { waitUntil: "commit" });
+    await expect(page.locator("#root > article h1")).toHaveCSS("font-size", /^(36|44)px$/);
+    const sent = await placeOf(page, "#root > article h1");
+    expect(sent).not.toBeNull();
+
+    release();
+    await expect(page.locator("main h1")).toHaveText("Jesus");
+    await expect.poll(() => placeOf(page, "main h1")).toEqual(sent);
   });
 });
