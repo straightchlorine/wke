@@ -37,3 +37,20 @@ spec:
       Permissions-Policy: "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()"
       Cross-Origin-Opener-Policy: "same-origin"
       Cross-Origin-Resource-Policy: "same-origin"
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: pages-fallback
+spec:
+  # While wke-api restarts or refuses a request, a dossier page gets the plain app page
+  # from wke-web under the same error status: a reader sees the error, and a crawler still
+  # reads the status and comes back later.
+  errors:
+    status:
+      - "429"
+      - "500-599"
+    query: /index.html
+    service:
+      name: wke-web
+      port: 80
