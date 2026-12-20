@@ -16,6 +16,12 @@ const apiProxy = {
   "/mcp": target,
 };
 
+// wke-api writes each dossier page's head into index.html, and the preview sends it /t and
+// /t/... only when an API is named. Without WKE_API_ORIGIN they stay the static index.html.
+const pageProxy: Record<string, typeof target> = process.env.WKE_API_ORIGIN
+  ? { "^/t(/|$)": target }
+  : {};
+
 export default defineConfig({
   plugins: [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
@@ -29,7 +35,7 @@ export default defineConfig({
     proxy: apiProxy,
   },
   preview: {
-    proxy: apiProxy,
+    proxy: { ...apiProxy, ...pageProxy },
   },
   build: {
     outDir: "dist",

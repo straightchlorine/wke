@@ -5,6 +5,7 @@ services:
     env_file: ./backend/api/.env
     environment:
       ML_URL: http://ml:8000
+      WEB_URL: http://web:8080
       REDIS_URL: redis://redis:6379/0
       WKE_PORT: "8000"
       PUBLIC_HOST: localhost:8080
@@ -123,5 +124,6 @@ configs:
           location = /openapi.json { proxy_pass http://api:8000; }
           location = /llms.txt { proxy_pass http://api:8000; }
           location = /sitemap.xml { proxy_pass http://api:8000; }
+          location ~ ^/t(/|$$) { proxy_pass http://api:8000; }
           location / { proxy_pass http://web:8080; }
       }

@@ -20,6 +20,7 @@ export WKE_ML_LOG_FORMAT := LOG_FORMAT
 API_ORIGIN := "http://localhost:" + WKE_PORT
 
 export ML_URL := "http://localhost:" + ML_PORT
+export WEB_URL := "http://localhost:" + WEB_PORT
 export REDIS_URL := "redis://localhost:" + REDIS_PORT + "/0"
 export PUBLIC_HOST := "localhost:" + WKE_PORT
 export PUBLIC_SCHEME := env("PUBLIC_SCHEME", "http")
