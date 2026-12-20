@@ -4,6 +4,8 @@ services:
       file: docker-compose.yml
       service: api
     image: !reset null
+    environment:
+      WEB_URL: http://web:5173
 
   watcher:
     extends:

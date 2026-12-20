@@ -34,7 +34,7 @@ describe("useBuildDossier", () => {
     ["a queued job without a title", { data: {} }, "typed_title"],
   ])("opens the route for %s", async (_name, result, slug) => {
     requestDossierView.mockResolvedValue(result);
-    const { result: hook } = renderHook(() => useBuildDossier(8000));
+    const { result: hook } = renderHook(() => useBuildDossier());
     await act(() => hook.current.build("  typed title "));
     expect(requestDossierView).toHaveBeenCalledWith("typed title");
     expect(open).toHaveBeenCalledWith(slug);
@@ -49,7 +49,7 @@ describe("useBuildDossier", () => {
         release = () => resolve({ data: { title: "x" } });
       }),
     );
-    const { result } = renderHook(() => useBuildDossier(8000));
+    const { result } = renderHook(() => useBuildDossier());
     let first: Promise<void> = Promise.resolve();
     act(() => {
       first = result.current.build("x");
@@ -65,14 +65,14 @@ describe("useBuildDossier", () => {
   });
 
   it("ignores an empty title", async () => {
-    const { result } = renderHook(() => useBuildDossier(8000));
+    const { result } = renderHook(() => useBuildDossier());
     await act(() => result.current.build("   "));
     expect(requestDossierView).not.toHaveBeenCalled();
   });
 
   it("keeps the problem of a failed build and does not search for matches", async () => {
     requestDossierView.mockResolvedValue({ error: problem("not_article", 422) });
-    const { result } = renderHook(() => useBuildDossier(8000));
+    const { result } = renderHook(() => useBuildDossier());
     await act(() => result.current.build("x"));
     expect(result.current.error).toEqual({ problem: problem("not_article", 422) });
     expect(fetchDidYouMean).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe("useBuildDossier", () => {
     const candidates = [{ title: "Mary" }];
     requestDossierView.mockResolvedValue({ error: problem("not_found") });
     fetchDidYouMean.mockResolvedValue({ candidates, suggestion: "Mary" });
-    const { result } = renderHook(() => useBuildDossier(8000));
+    const { result } = renderHook(() => useBuildDossier());
     await act(() => result.current.build("Mray"));
     expect(fetchDidYouMean).toHaveBeenCalledWith("Mray");
     expect(result.current.error).toEqual({
@@ -95,7 +95,7 @@ describe("useBuildDossier", () => {
 
   it("turns a thrown error into a problem", async () => {
     requestDossierView.mockRejectedValue(new TypeError("fetch failed"));
-    const { result } = renderHook(() => useBuildDossier(8000));
+    const { result } = renderHook(() => useBuildDossier());
     await act(() => result.current.build("x"));
     expect(result.current.error?.problem.code).toBe("internal");
     expect(result.current.building).toBe(false);
@@ -103,7 +103,7 @@ describe("useBuildDossier", () => {
 
   it("treats an answer with no body as a failure", async () => {
     requestDossierView.mockResolvedValue({});
-    const { result } = renderHook(() => useBuildDossier(8000));
+    const { result } = renderHook(() => useBuildDossier());
     await act(() => result.current.build("x"));
     expect(result.current.error).not.toBeNull();
     expect(open).not.toHaveBeenCalled();
@@ -112,7 +112,7 @@ describe("useBuildDossier", () => {
   it("clears the previous problem when a new build starts", async () => {
     requestDossierView.mockResolvedValueOnce({ error: problem("not_article", 422) });
     requestDossierView.mockResolvedValueOnce({ data: { title: "Ok" } });
-    const { result } = renderHook(() => useBuildDossier(8000));
+    const { result } = renderHook(() => useBuildDossier());
     await act(() => result.current.build("x"));
     expect(result.current.error).not.toBeNull();
     await act(() => result.current.build("y"));

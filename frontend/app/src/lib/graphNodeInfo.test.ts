@@ -129,7 +129,6 @@ describe("boardNodeFor", () => {
         variant: "index",
         editsUnavailable: false,
         neighbours,
-        hrefSuffix: "?budget=8000",
       }),
     ).toEqual({
       title: "Lizzie Borden",
@@ -141,12 +140,12 @@ describe("boardNodeFor", () => {
       editsUnavailable: false,
       linkedTo: ["Fall River", "Andrew Borden"],
       state: "ready",
-      href: "/t/Lizzie_Borden?budget=8000",
+      href: "/t/Lizzie_Borden",
     });
   });
 
   it("passes the feed being down on the index but not on the related graph", () => {
-    const options = { editsUnavailable: true, neighbours, hrefSuffix: "" };
+    const options = { editsUnavailable: true, neighbours };
     expect(boardNodeFor(lizzie, { ...options, variant: "index" }).editsUnavailable).toBe(true);
     expect(boardNodeFor(lizzie, { ...options, variant: "related" }).editsUnavailable).toBe(false);
   });
@@ -154,7 +153,7 @@ describe("boardNodeFor", () => {
   it("shows similarity and says edits are not tracked on the related graph", () => {
     const board = boardNodeFor(
       { ...lizzie, views: 0.5 },
-      { variant: "related", editsUnavailable: false, neighbours, hrefSuffix: "" },
+      { variant: "related", editsUnavailable: false, neighbours },
     );
     expect(board.figure).toEqual({ label: "Similarity", value: "0.50" });
     expect(board.figureLabel).toBe("Similarity");
@@ -165,7 +164,7 @@ describe("boardNodeFor", () => {
   it("has no neighbours for a node outside the map", () => {
     const board = boardNodeFor(
       { ...lizzie, id: 7 },
-      { variant: "index", editsUnavailable: false, neighbours, hrefSuffix: "" },
+      { variant: "index", editsUnavailable: false, neighbours },
     );
     expect(board.linkedTo).toEqual([]);
   });

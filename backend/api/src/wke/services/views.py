@@ -8,6 +8,8 @@ from collections.abc import Coroutine
 from datetime import datetime
 from typing import Any, Literal, overload
 
+from pydantic import ValidationError
+
 from wke.core import keys, render
 from wke.core.citations import seed_pin
 from wke.core.dossiers import pointer_rev_id
@@ -15,6 +17,7 @@ from wke.core.errors import ApiException
 from wke.core.models import Dossier, DossierLinks, DossierView
 from wke.core.models.budgets import BudgetTokens
 from wke.core.render.parts import ALL_PARTS_ORDER, DEFAULT_PARTS, Part
+from wke.core.titles import normalize_title
 from wke.jobs.build.rating import apply_rating, parse_document, rating_key
 from wke.metrics import CACHE_REQUESTS_TOTAL
 from wke.services import freshness as freshness_mod
@@ -175,6 +178,49 @@ class ViewsMixin(ServiceBase):
                 lean=lean,
             )
         return view
+
+    async def get_stored_dossier_for_title(self, title: str) -> Dossier | None:
+        """Read the stored dossier of a title, building and queueing nothing.
+
+        Serves the page that carries a dossier's text in its first HTML. The page id
+        comes from the tracked page ids hash, else from a title lookup already cached in
+        Redis; Wikimedia is never called and no rebuild is started, whatever the
+        dossier's freshness.
+
+        Args:
+            title: article title as the URL carries it; underscores and spaces are one.
+
+        Returns:
+            Dossier | None: the latest stored dossier under the current pipeline
+            version, or None when the title is invalid, unknown, unbuilt or unreadable.
+        """
+        try:
+            normalized = normalize_title(title)
+        except ApiException:
+            return None
+
+        tracked = await self._redis.hget(keys.TRACKED_PAGE_IDS, normalized)
+        if tracked is None:
+            page_id = await self._cached_page_id(normalized)
+        else:
+            page_id = int(tracked) if tracked.isdigit() else None
+        if page_id is None:
+            return None
+
+        ptr_raw = await self._redis.get(keys.ptr(page_id))
+        rev_id = pointer_rev_id(ptr_raw) if ptr_raw is not None else None
+        if rev_id is None:
+            return None
+
+        dossier_raw = await self._redis.get(keys.dossier(page_id, rev_id, self._pipeline_version))
+        if dossier_raw is None:
+            return None
+
+        try:
+            return Dossier.model_validate_json(dossier_raw)
+        except ValidationError:
+            logger.warning("unreadable dossier for page %s left out of the page head", page_id)
+            return None
 
     async def _select_by_rating(
         self, dossier: Dossier, page_id: int, rev_id: int

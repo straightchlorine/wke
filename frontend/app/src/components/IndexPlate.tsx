@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode, type Ref } from "react";
 import type { TrendingSnapshot } from "../api/generated";
-import type { Budget } from "../lib/budget";
 import { formatProseDate, formatRefresh } from "../lib/format";
 import type { ConceptGraphEdge, ConceptGraphNode } from "../lib/graphNodeInfo";
 import { useMediaQuery } from "../lib/hooks/useMediaQuery";
@@ -44,7 +43,6 @@ export interface IndexPlateProps {
   /** When the snapshot is from ("yesterday (...)" or "on ... (UTC)"), for the caption. */
   mostReadOn: string;
   graphRef: Ref<ConceptGraphHandle>;
-  budget: Budget;
   isLoading: boolean;
   /** The failed-request message and its action, shown inside the empty frame. */
   error: { line: string; detail?: string; action: ReactNode } | null;
@@ -60,12 +58,11 @@ export function IndexPlate({
   editsUnavailable,
   mostReadOn,
   graphRef,
-  budget,
   isLoading,
   error,
   colorKey,
 }: IndexPlateProps) {
-  const openDossier = useOpenDossier(budget);
+  const openDossier = useOpenDossier();
   const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null);
   const [columnWidth, setColumnWidth] = useState(DEFAULT_COLUMN_PX);
   const [room, setRoom] = useState(Infinity);
@@ -80,10 +77,10 @@ export function IndexPlate({
         cluster: group.cluster,
         name: group.name,
         state: group.state,
-        href: `${slugPath(group.name)}?budget=${budget}`,
+        href: slugPath(group.name),
         onOpen: () => openDossier(slugify(group.name)),
       })),
-    [colorKey, budget, openDossier],
+    [colorKey, openDossier],
   );
 
   // Measures what plateSide needs: the column width, the root zoom and the height left below the frame's top edge.
@@ -201,7 +198,6 @@ export function IndexPlate({
           activeGroup={activeGroup}
           width={drawing}
           height={drawing}
-          hrefSuffix={`?budget=${budget}`}
           ariaLabel={`The ${nodes.length} most-read English Wikipedia articles${plateDay}, sized by views, linked by similar lead paragraphs (similarity 0.35 or more).`}
           onOpen={(pageId) => {
             const node = nodes.find((n) => n.id === pageId);

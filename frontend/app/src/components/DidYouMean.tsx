@@ -5,11 +5,9 @@ import { DossierStateChip } from "./Chip";
 import { useMediaQuery } from "../lib/hooks/useMediaQuery";
 import { buildVerbHint } from "../lib/searchButton";
 import { slugify } from "../lib/slug";
-import type { Budget } from "../lib/budget";
 
 export interface DidYouMeanProps {
   candidates: TopicCandidate[];
-  budget: Budget;
   /** The API's suggested title for a misspelt query. It is shown first, ahead of the candidate list. */
   suggestion?: string | null;
 }
@@ -18,7 +16,7 @@ export interface DidYouMeanProps {
  * The "Did you mean" panel for a title that was not found or is ambiguous.
  * It shows the API's suggested title when there is one, then the top candidates, each linking to its dossier with its build state as a Chip.
  */
-export function DidYouMean({ candidates, budget, suggestion }: DidYouMeanProps) {
+export function DidYouMean({ candidates, suggestion }: DidYouMeanProps) {
   const buildVerb = buildVerbHint(useMediaQuery("(hover: none)") ? "touch" : "keyboard");
   const lead = suggestion?.trim() ? suggestion.trim() : null;
   return (
@@ -29,7 +27,6 @@ export function DidYouMean({ candidates, budget, suggestion }: DidYouMeanProps) 
           <Link
             to="/t/$slug"
             params={{ slug: slugify(lead) }}
-            search={{ budget }}
             className="hit-44 inline-block text-accent underline"
           >
             {lead}
@@ -47,7 +44,6 @@ export function DidYouMean({ candidates, budget, suggestion }: DidYouMeanProps) 
             <Link
               to="/t/$slug"
               params={{ slug: slugify(candidate.title) }}
-              search={{ budget }}
               className="hit-coarse inline-flex items-center text-accent underline max-md:min-h-11"
             >
               {candidate.title}

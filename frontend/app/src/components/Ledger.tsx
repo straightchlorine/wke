@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatSignedDelta, formatUtcClockSeconds } from "../lib/format";
-import type { Budget } from "../lib/budget";
 
 export type LedgerUserKind = "registered" | "anonymous" | "bot";
 
@@ -10,7 +9,6 @@ export interface LedgerRowProps {
   subject: string;
   /** The dossier route's slug, when the title resolves to a tracked topic. */
   slug?: string;
-  budget: Budget;
   /** Net byte delta; null when the API did not report one. */
   byteDelta: number | null;
   userKind: LedgerUserKind;
@@ -29,7 +27,6 @@ function LedgerRow({
   ts,
   subject,
   slug,
-  budget,
   byteDelta,
   userKind,
   runCount = 1,
@@ -57,7 +54,6 @@ function LedgerRow({
           <Link
             to="/t/$slug"
             params={{ slug }}
-            search={{ budget }}
             title={subject}
             onFocus={onFocus}
             onBlur={onBlur}

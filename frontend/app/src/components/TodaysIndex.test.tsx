@@ -52,7 +52,6 @@ function renderIndex(props: Partial<TodaysIndexProps> & { count?: number } = {})
     isLoading: false,
     isError: false,
     dossierByPageId: new Map(),
-    budget: 8000,
     editsUnavailable: false,
     freshPageIds: new Set(),
     mostReadOn: "yesterday (2026-11-09)",

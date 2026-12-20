@@ -128,7 +128,6 @@ export function DossierTable({ items, loadingRows, className = "" }: DossierTabl
                     <Link
                       to="/t/$slug"
                       params={{ slug }}
-                      search={{ budget: item.largest_budget_filled }}
                       title={item.title}
                       className="block truncate text-ink underline decoration-rule-strong decoration-1 underline-offset-[3px] hover:decoration-ink after:absolute after:inset-0 after:content-[''] max-md:text-14"
                     >

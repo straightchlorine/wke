@@ -127,7 +127,7 @@ eachTheme(() => {
     expect(both.figureHeight).toBe(idle.figureHeight);
 
     await circle.click();
-    await expect(page).toHaveURL(/\/t\/[^/?]+\?budget=8000$/);
+    await expect(page).toHaveURL(/\/t\/[^/?]+$/);
   });
 
   test(
@@ -191,7 +191,7 @@ lightOnly(() => {
         .locator(BOARD)
         .getByRole("link", { name: /Open dossier|Build dossier/ })
         .click();
-      await expect(page).toHaveURL(/\/t\/[^/?]+\?budget=8000$/);
+      await expect(page).toHaveURL(/\/t\/[^/?]+$/);
     },
   );
 
@@ -233,7 +233,7 @@ lightOnly(() => {
       await page.keyboard.press("Enter");
       await expect(page.locator("[data-plate-ring]")).toHaveCount(1);
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/\/t\/[^/?]+\?budget=8000$/);
+      await expect(page).toHaveURL(/\/t\/[^/?]+$/);
     },
   );
 
@@ -348,7 +348,7 @@ lightOnly(() => {
     expect(selected.boardHeight).toBe(idle.boardHeight);
     expect(selected.frameBottom).toBe(idle.frameBottom);
     await circle.click();
-    await expect(page).toHaveURL(/\/t\/[^/?]+\?budget=8000$/);
+    await expect(page).toHaveURL(/\/t\/[^/?]+$/);
   });
 });
 
@@ -437,7 +437,7 @@ test.describe("on touch", only("mobile-390"), () => {
       expect(Math.abs(board.width - figure.width)).toBeLessThanOrEqual(1);
       const again = (await nodeCircle(page, HOME_GRAPH, index).boundingBox())!;
       await page.touchscreen.tap(again.x + again.width / 2, again.y + again.height / 2);
-      await expect(page).toHaveURL(/\/t\/[^/?]+\?budget=8000$/);
+      await expect(page).toHaveURL(/\/t\/[^/?]+$/);
     });
 
     test("Home graph: a tap on an empty spot clears the selection", async ({ page, open }) => {

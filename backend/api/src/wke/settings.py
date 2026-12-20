@@ -31,7 +31,13 @@ class Settings(BaseSettings):
         description="Wikifeeds featured-feed base URL for wke-trending.",
     )
     ml_url: AnyHttpUrl = Field(
-        description="wke-ml base URL (ClusterIP, not routed by the Ingress).",
+        description="wke-ml base URL.",
+    )
+    web_url: AnyHttpUrl = Field(
+        description=(
+            "wke-web base URL; GET /t/{slug} fetches its index.html and writes "
+            "the dossier's head into it."
+        ),
     )
     redis_url: RedisDsn = Field(
         description="Redis connection URL shared by cache, queue and counters.",

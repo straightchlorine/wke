@@ -15,9 +15,9 @@ from __future__ import annotations
 
 import time
 from datetime import UTC
-from urllib.parse import quote
 from xml.sax.saxutils import escape
 
+from wke.api.seo import slug_path
 from wke.core.viewcache import current_generation
 from wke.services.dossiers import DossierService
 
@@ -57,11 +57,10 @@ async def render_sitemap(service: DossierService, max_entries: int = MAX_ENTRIES
         for item in items:
             if len(entries) >= max_entries:
                 break
-            slug = quote(item.title.replace(" ", "_"), safe="_()',!*~-.")
             lastmod = item.pinned_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            entries.append(
-                f"  <url><loc>{escape(f'{base}/t/{slug}')}</loc><lastmod>{lastmod}</lastmod></url>"
-            )
+            loc = escape(base + slug_path(item.title))
+            entries.append(f"  <url><loc>{loc}</loc><lastmod>{lastmod}</lastmod></url>")
+
         if cursor is None:
             break
 
@@ -74,5 +73,6 @@ async def render_sitemap(service: DossierService, max_entries: int = MAX_ENTRIES
             "",
         ]
     )
+
     _cache[base] = (now, generation, body)
     return body

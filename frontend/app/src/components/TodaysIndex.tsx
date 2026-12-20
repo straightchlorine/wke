@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { DossierListItem, TrendingSnapshot, TrendingTopic } from "../api/generated";
-import { budgetAlias, FITS_IN_HELP, type Budget } from "../lib/budget";
+import { budgetAlias, FITS_IN_HELP } from "../lib/budget";
 import { formatRefresh, mostReadStaleNote, pluralize } from "../lib/format";
 import { slugify } from "../lib/slug";
 import { isBuilt, viewsColumnCh } from "../lib/todaysIndex";
@@ -35,7 +35,6 @@ export interface TodaysIndexProps {
   isError: boolean;
   /** The stored dossiers by page id; empty until the list has loaded. */
   dossierByPageId: Map<number, DossierListItem>;
-  budget: Budget;
   /** True while the edit feed is disconnected; the rows then say "no edit data". */
   editsUnavailable: boolean;
   /** Page ids of the articles edited a moment ago, whose titles are drawn highlighted. */
@@ -55,7 +54,6 @@ export function TodaysIndex({
   isLoading,
   isError,
   dossierByPageId,
-  budget,
   editsUnavailable,
   freshPageIds,
   mostReadOn,
@@ -178,7 +176,6 @@ export function TodaysIndex({
                 key={topic.page_id}
                 title={topic.title}
                 slug={slugify(topic.title)}
-                budget={budget}
                 views={topic.views}
                 fresh={freshPageIds.has(topic.page_id)}
                 meta={

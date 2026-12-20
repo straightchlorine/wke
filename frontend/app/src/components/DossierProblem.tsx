@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import type { ApiError, TopicCandidate } from "../api/generated";
-import type { Budget } from "../lib/budget";
 import { errorTitle } from "../lib/errors";
 import { Colophon } from "./Colophon";
 import { DossierHead } from "./DossierHead";
@@ -10,7 +9,6 @@ export interface DossierProblemProps {
   problem: ApiError;
   /** The title the page was opened with, from the address. */
   title: string;
-  budget: Budget;
   /** Title matches for a topic the API did not find. */
   didYouMean: TopicCandidate[];
   suggestion: string | null;
@@ -22,7 +20,6 @@ export interface DossierProblemProps {
 export function DossierProblem({
   problem,
   title,
-  budget,
   didYouMean,
   suggestion,
   suggestionsPaused,
@@ -35,7 +32,6 @@ export function DossierProblem({
       <ProblemPanel
         className="mt-4"
         problem={problem}
-        budget={budget}
         onRetry={onRetry}
         didYouMean={didYouMean}
         suggestion={suggestion}

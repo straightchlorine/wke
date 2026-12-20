@@ -96,8 +96,9 @@ def is_not_modified(etag: str, if_none_match: str | None) -> bool:
     """
     if not if_none_match:
         return False
-    candidates = {value.strip() for value in if_none_match.split(",")}
-    return "*" in candidates or etag in candidates
+    # Weak comparison: a proxy that compresses the body (Cloudflare does) sends W/"tag" back.
+    candidates = {value.strip().removeprefix("W/") for value in if_none_match.split(",")}
+    return "*" in candidates or etag.removeprefix("W/") in candidates
 
 
 def cache_control_for(route: Literal["latest", "revision"]) -> str:

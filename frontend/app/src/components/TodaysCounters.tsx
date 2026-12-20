@@ -63,7 +63,6 @@ function topDossierRow({
       <Link
         to="/t/$slug"
         params={{ slug: slugify(topic.title) }}
-        search={{ budget }}
         title={topic.title}
         className="underline decoration-rule-strong decoration-1 underline-offset-[3px] hover:decoration-ink [@media(pointer:coarse)]:-my-3.5 [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:py-3.5"
       >
@@ -128,7 +127,7 @@ export function TodaysCounters({
   budget,
   onCopy,
 }: TodaysCountersProps) {
-  const openDossier = useOpenDossier(budget);
+  const openDossier = useOpenDossier();
   return (
     <Record
       className="mt-6 lg:mt-0"

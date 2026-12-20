@@ -187,6 +187,50 @@
   p {
     text-wrap: pretty;
   }
+
+  /* The dossier text the server sends inside the root element, on screen until the app
+     starts and replaces it. It is set where the page's own title and first passages come,
+     so the page does not jump when they arrive. */
+  #root > article {
+    max-width: var(--container-page);
+    margin-inline: auto;
+    padding: calc(var(--header-h) + 78px) var(--gutter) 2rem;
+    font-family: var(--font-serif);
+    font-size: var(--text-16);
+    line-height: var(--text-16--line-height);
+    color: var(--color-ink-2);
+  }
+  #root > article h1 {
+    font-size: var(--text-36);
+    line-height: var(--text-36--line-height);
+    color: var(--color-ink);
+  }
+  #root > article > :not(h1) {
+    max-width: var(--container-prose);
+    margin-top: 0.75rem;
+  }
+  #root > article a {
+    margin-right: 0.75rem;
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+  @media (min-width: 1024px) {
+    #root > article {
+      font-size: var(--text-18);
+      line-height: var(--text-18--line-height);
+    }
+    #root > article h1 {
+      font-size: var(--text-44);
+      line-height: var(--text-44--line-height);
+    }
+  }
+  /* From this width the page's title sits beside the source record and starts higher. */
+  @media (min-width: 1200px) {
+    #root > article {
+      padding-top: calc(var(--header-h) + 54px);
+    }
+  }
+
   ::-webkit-scrollbar {
     width: 12px;
     height: 12px;

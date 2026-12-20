@@ -19,7 +19,7 @@ const candidates = [
 ];
 
 function renderPanel(props: Partial<ProblemPanelProps> & { problem: ApiError }) {
-  return renderWithRouter(<ProblemPanel budget={8000} onRetry={() => {}} {...props} />, {
+  return renderWithRouter(<ProblemPanel onRetry={() => {}} {...props} />, {
     extraRoutes: ["/t/$slug"],
   });
 }
@@ -101,9 +101,9 @@ describe("ProblemPanel", () => {
     });
     const links = await screen.findAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "/t/Jesus_Christ?budget=8000",
-      "/t/Mary_Magdalene?budget=8000",
-      "/t/Jesus?budget=8000",
+      "/t/Jesus_Christ",
+      "/t/Mary_Magdalene",
+      "/t/Jesus",
     ]);
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
@@ -111,7 +111,7 @@ describe("ProblemPanel", () => {
   it("offers the suggestion of a not_found answer even with no matches", async () => {
     renderPanel({ problem: problem({ code: "not_found" }), suggestion: "Jesus Christ" });
     expect((await screen.findByRole("link", { name: "Jesus Christ" })).getAttribute("href")).toBe(
-      "/t/Jesus_Christ?budget=8000",
+      "/t/Jesus_Christ",
     );
   });
 

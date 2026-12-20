@@ -14,7 +14,6 @@ function row(subject: string, extra: Partial<LedgerRowProps> = {}): LedgerRowPro
   return {
     ts: "2026-11-10T12:03:04Z",
     subject,
-    budget: 8000,
     byteDelta: 12,
     userKind: "bot",
     ...extra,
@@ -130,12 +129,12 @@ describe("Ledger", () => {
     ).toBe(`${LEDGER_ROW_PX}px`);
   });
 
-  it("links an edit with a slug to its dossier at the budget, and leaves others as text", async () => {
+  it("links an edit with a slug to its dossier, and leaves others as text", async () => {
     renderLedger({
-      rows: [row("Alan Turing", { slug: "Alan_Turing", budget: 2000 }), row("No dossier")],
+      rows: [row("Alan Turing", { slug: "Alan_Turing" }), row("No dossier")],
     });
     const link = await screen.findByRole("link", { name: "Alan Turing" });
-    expect(link.getAttribute("href")).toBe("/t/Alan_Turing?budget=2000");
+    expect(link.getAttribute("href")).toBe("/t/Alan_Turing");
     expect(screen.queryByRole("link", { name: "No dossier" })).toBeNull();
     expect(screen.getByText("No dossier")).toBeTruthy();
   });
