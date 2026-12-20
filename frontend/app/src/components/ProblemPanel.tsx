@@ -1,5 +1,4 @@
 import type { ApiError, TopicCandidate } from "../api/generated";
-import type { Budget } from "../lib/budget";
 import { errorTitle } from "../lib/errors";
 import { SUGGESTIONS_PAUSED } from "../lib/searchButton";
 import { Button } from "./Button";
@@ -10,7 +9,6 @@ import { OpenTopicSearch } from "./OpenTopicSearch";
 
 export interface ProblemPanelProps {
   problem: ApiError;
-  budget: Budget;
   /** Starts the failed request again. */
   onRetry: () => void;
   /** Title matches found by a follow-up search after a not_found answer. A disambiguation answer carries its own candidates. */
@@ -35,7 +33,6 @@ export interface ProblemPanelProps {
  */
 export function ProblemPanel({
   problem,
-  budget,
   onRetry,
   didYouMean = [],
   suggestion = null,
@@ -60,11 +57,11 @@ export function ProblemPanel({
       }
       retry={
         problem.code === "disambiguation" && problem.candidates && problem.candidates.length > 0 ? (
-          <DidYouMean candidates={problem.candidates} budget={budget} />
+          <DidYouMean candidates={problem.candidates} />
         ) : notFound ? (
           <div>
             {didYouMean.length > 0 || suggestion != null ? (
-              <DidYouMean candidates={didYouMean} suggestion={suggestion} budget={budget} />
+              <DidYouMean candidates={didYouMean} suggestion={suggestion} />
             ) : suggestionsPaused ? (
               <p className="text-13 text-ink-2">{SUGGESTIONS_PAUSED}</p>
             ) : null}

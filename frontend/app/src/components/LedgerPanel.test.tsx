@@ -49,7 +49,6 @@ function renderPanel(props: { live?: Partial<UseLiveResult>; feed?: Partial<Paus
     slots: 9,
     bodyRef: { current: null },
     now: NOW,
-    budget: 8000,
     freshPageIds: new Set(),
     onHighlight: vi.fn(),
   };
@@ -63,7 +62,6 @@ const announcing = (over: Partial<UseLiveResult>) => (
     slots={9}
     bodyRef={{ current: null }}
     now={NOW}
-    budget={8000}
     freshPageIds={new Set()}
     onHighlight={vi.fn()}
   />

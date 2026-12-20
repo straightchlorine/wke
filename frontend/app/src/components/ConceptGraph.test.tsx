@@ -36,7 +36,6 @@ function draw(over: Partial<ConceptGraphProps> = {}) {
       width={774}
       height={710}
       onOpen={onOpen}
-      hrefSuffix="?budget=8000"
       {...over}
     />,
   );
@@ -86,7 +85,7 @@ describe("ConceptGraph", () => {
   it("draws a link to the dossier for each node, inside a group named by its caller", () => {
     draw({ ariaLabel: "Linked articles" });
     expect(screen.getAllByRole("button", { name: /^Article \d,/ })).toHaveLength(5);
-    expect(node(2).getAttribute("href")).toBe("/t/Article_2?budget=8000");
+    expect(node(2).getAttribute("href")).toBe("/t/Article_2");
     expect(screen.getByRole("group", { name: "Linked articles" })).toBeTruthy();
   });
 
@@ -225,9 +224,7 @@ describe("ConceptGraph", () => {
   it("emphasises the name of the selected node, not of the one under the pointer", () => {
     const { container } = draw();
     const weight = (n: number) =>
-      container
-        .querySelector(`a[href='/t/Article_${n}?budget=8000'] text`)
-        ?.getAttribute("font-weight");
+      container.querySelector(`a[href='/t/Article_${n}'] text`)?.getAttribute("font-weight");
     expect(weight(2)).toBe("400");
     fireEvent.pointerEnter(node(4), { pointerType: "mouse" });
     expect(weight(4)).toBe("500");
@@ -323,7 +320,7 @@ describe("ConceptGraph", () => {
 
   it("draws the heavier stroke on a node the page highlights", () => {
     const { container, ref } = draw();
-    const dot = () => container.querySelector("a[href='/t/Article_4?budget=8000'] circle")!;
+    const dot = () => container.querySelector("a[href='/t/Article_4'] circle")!;
     expect(dot().getAttribute("stroke-width")).toBe("1.5");
     act(() => ref.current?.highlight(4));
     expect(dot().getAttribute("stroke-width")).toBe("3");
@@ -344,8 +341,7 @@ describe("ConceptGraph", () => {
   it("draws every node of the related graph in a group colour, and hides the selected name that moves beside its dot", () => {
     const { container } = draw({ variant: "related", edges: [] });
     expect(container.querySelector("circle[data-plate-neutral]")).toBeNull();
-    const label = (n: number) =>
-      container.querySelector(`a[href='/t/Article_${n}?budget=8000'] text`);
+    const label = (n: number) => container.querySelector(`a[href='/t/Article_${n}'] text`);
     expect(label(2)?.getAttribute("visibility")).toBeNull();
     expect(container.querySelector("[data-plate-name-backing]")).toBeNull();
     fireEvent.click(node(2));
@@ -359,9 +355,7 @@ describe("ConceptGraph", () => {
     const { container } = draw();
     fireEvent.click(node(2));
     expect(
-      container
-        .querySelector("a[href='/t/Article_2?budget=8000'] text")
-        ?.getAttribute("visibility"),
+      container.querySelector("a[href='/t/Article_2'] text")?.getAttribute("visibility"),
     ).toBeNull();
     expect(container.querySelector("[data-plate-name-backing]")).toBeNull();
   });

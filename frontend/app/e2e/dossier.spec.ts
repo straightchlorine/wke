@@ -176,6 +176,29 @@ test.describe("Dossier page", () => {
     },
   );
 
+  test(
+    "a path-only address opens at the stored budget, and ?budget= still wins over it",
+    only("desktop-1440"),
+    async ({ page, open }) => {
+      await page.addInitScript(() => window.localStorage.setItem("wke-budget", "2000"));
+      const asked: string[] = [];
+      page.on("request", (request) => {
+        const url = new URL(request.url());
+        if (/^\/api\/v1\/dossiers\/\d+$/.test(url.pathname)) {
+          asked.push(url.searchParams.get("budget") ?? "");
+        }
+      });
+
+      await open("/t/Jesus", { ready: page.locator(HEADINGS).first() });
+      await expect(page.getByRole("radio", { name: "2k", exact: true })).toBeChecked();
+      expect(asked).toContain("2000");
+      expect(page.url()).not.toContain("budget=");
+
+      await open("/t/Jesus?budget=32000", { ready: page.locator(HEADINGS).first() });
+      await expect(page.getByRole("radio", { name: "32k", exact: true })).toBeChecked();
+    },
+  );
+
   test("Copy as context copies the API's markdown and shows a toast", async ({
     page,
     context,

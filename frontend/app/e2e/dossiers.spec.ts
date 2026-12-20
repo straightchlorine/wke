@@ -236,7 +236,7 @@ test.describe("Dossiers index", () => {
       const row = page.locator("table tbody tr").first();
       await expect(row).toBeVisible();
       const href = await row.locator("td").first().locator("a").getAttribute("href");
-      expect(href).toMatch(/^\/t\/[^/?]+\?budget=/);
+      expect(href).toMatch(/^\/t\/[^/?]+$/);
       // The "Built on" cell holds no link of its own: a click there is a click on the row.
       const box = (await row.locator("td").last().boundingBox())!;
       const cursor = await page.evaluate(

@@ -41,11 +41,11 @@ export function useBudget(
   const setBudget = useCallback(
     (next: Budget) => {
       writeRaw(next);
+      setBudgetState(next);
       if (setSearchBudget) {
         setSearchBudget(next);
         return;
       }
-      setBudgetState(next);
       const url = new URL(window.location.href);
       url.searchParams.set("budget", String(next));
       window.history.replaceState(window.history.state, "", url);

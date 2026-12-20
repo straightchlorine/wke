@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { DossierView } from "../api/dossier";
-import type { Budget } from "../lib/budget";
 import { formatNumber } from "../lib/format";
 import type { ConceptGraphNode } from "../lib/graphNodeInfo";
 import { useMediaQuery } from "../lib/hooks/useMediaQuery";
@@ -27,11 +26,10 @@ export interface RelatedPlateProps {
   dossier: DossierView;
   /** The dossier's related articles as graph nodes. */
   nodes: ConceptGraphNode[];
-  budget: Budget;
 }
 
 /** The framed graph of the articles related to the dossier's topic. Selecting a node opens that article's dossier. */
-export function RelatedPlate({ dossier, nodes, budget }: RelatedPlateProps) {
+export function RelatedPlate({ dossier, nodes }: RelatedPlateProps) {
   const navigate = useNavigate();
   const [setFrameEl, plateWidth] = usePlateWidth();
   const touchOnly = useMediaQuery("(hover: none)");
@@ -69,11 +67,9 @@ export function RelatedPlate({ dossier, nodes, budget }: RelatedPlateProps) {
               void navigate({
                 to: "/t/$slug",
                 params: { slug: slugify(node.title) },
-                search: { budget },
               });
             }
           }}
-          hrefSuffix={`?budget=${budget}`}
           ariaLabel={`Articles related to ${dossier.topic.title}, ${structural ? "by Wikipedia links" : "by Wikipedia search"}.`}
         />
       </Plate>

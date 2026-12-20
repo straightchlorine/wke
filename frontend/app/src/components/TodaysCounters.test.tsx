@@ -111,7 +111,7 @@ describe("TodaysCounters", () => {
   it("links the top dossier and offers no actions before its stored entry is known", async () => {
     renderCounters({ top: { topic, item: undefined, view: undefined, viewFailed: false } });
     const link = await screen.findByRole("link", { name: topic.title });
-    expect(link.getAttribute("href")).toBe("/t/Mary_Magdalene?budget=8000");
+    expect(link.getAttribute("href")).toBe("/t/Mary_Magdalene");
     expect(screen.getByText("Revision pending")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
   });
@@ -120,7 +120,7 @@ describe("TodaysCounters", () => {
     const { router } = renderCounters({ top: { topic, item, view, viewFailed: false } });
     fireEvent.click(await screen.findByRole("button", { name: "Open" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/t/Mary_Magdalene"));
-    expect(router.state.location.search).toEqual({ budget: 8000 });
+    expect(router.state.location.search).toEqual({});
   });
 
   it("copies the top dossier as Markdown and says how many tokens it holds", async () => {

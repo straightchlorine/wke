@@ -1,14 +1,11 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatNumber } from "../lib/format";
-import type { Budget } from "../lib/budget";
 
 export interface EntryProps {
   title: string;
   /** The dossier route's slug, e.g. "Alan_Turing". */
   slug: string;
-  /** The selected token budget, carried through as `?budget=`. */
-  budget: Budget;
   views: number;
   /** The line under the title, e.g. "4 edits". */
   meta?: ReactNode;
@@ -33,7 +30,6 @@ export interface EntryProps {
 export function Entry({
   title,
   slug,
-  budget,
   views,
   meta,
   chip,
@@ -55,7 +51,6 @@ export function Entry({
         ref={linkRef}
         to="/t/$slug"
         params={{ slug }}
-        search={{ budget }}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
         onFocus={onFocus}

@@ -103,7 +103,7 @@ function Home() {
   const [now, setNow] = useState(() => Date.now());
   const [searchInput, setSearchInput] = useState(search.q ?? "");
   const [activeSuggestionState, setActiveSuggestionState] = useState<DossierState | null>(null);
-  const { building, error: buildError, build } = useBuildDossier(budget);
+  const { building, error: buildError, build } = useBuildDossier();
   const [toast, setToast] = useState<string | null>(null);
   const [toastNonce, setToastNonce] = useState(0);
 
@@ -289,7 +289,6 @@ function Home() {
           {buildError ? (
             <ProblemPanel
               problem={buildError.problem}
-              budget={budget}
               onRetry={() => void build(searchInput)}
               didYouMean={buildError.didYouMean}
               suggestion={buildError.suggestion}
@@ -305,7 +304,6 @@ function Home() {
           editsUnavailable={editsUnavailable}
           mostReadOn={mostReadOn}
           graphRef={graphRef}
-          budget={budget}
           isLoading={trendingQuery.isLoading}
           error={
             trendingQuery.isError && !trending && trendingProblem
@@ -340,7 +338,6 @@ function Home() {
             slots={ledgerSlots}
             bodyRef={ledgerBodyRef}
             now={now}
-            budget={budget}
             freshPageIds={freshPageIds}
             onHighlight={highlight}
           />
@@ -353,7 +350,6 @@ function Home() {
         isLoading={trendingQuery.isLoading}
         isError={trendingQuery.isError}
         dossierByPageId={dossierByPageId}
-        budget={budget}
         editsUnavailable={editsUnavailable}
         freshPageIds={freshPageIds}
         mostReadOn={mostReadOn}

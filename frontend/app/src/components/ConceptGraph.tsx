@@ -45,8 +45,6 @@ export interface ConceptGraphProps {
   height: number;
   /** Called when a selected node is opened: a second click, tap or Enter, or the link in PlateBoard. */
   onOpen: (pageId: number) => void;
-  /** Appended to every node link, e.g. "?budget=8000". */
-  hrefSuffix?: string;
   /** Replaces the width test that decides phone behaviour: the label rules and, on the related variant, whether room is kept for the stats chip. */
   compact?: boolean;
   /**
@@ -88,7 +86,6 @@ export function ConceptGraph({
   width,
   height,
   onOpen,
-  hrefSuffix = "",
   ariaLabel,
   compact,
   squareFrame,
@@ -227,9 +224,7 @@ export function ConceptGraph({
   const board = (
     <PlateBoard
       node={
-        boardSource
-          ? boardNodeFor(boardSource, { variant, editsUnavailable, neighbours, hrefSuffix })
-          : null
+        boardSource ? boardNodeFor(boardSource, { variant, editsUnavailable, neighbours }) : null
       }
       selected={selectedId != null && selectedId === boardId}
       touch={touchOnly}
@@ -325,7 +320,7 @@ export function ConceptGraph({
                 // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the node keeps its href so a modified click opens the dossier natively; it acts as a button otherwise
                 role="button"
                 aria-pressed={selected}
-                href={`/t/${source.slug}${hrefSuffix}`}
+                href={`/t/${source.slug}`}
                 aria-label={nodeAriaLabel(source, variant, { pinged, selected })}
                 tabIndex={index === roving.current ? 0 : -1}
                 onFocus={(event) => {

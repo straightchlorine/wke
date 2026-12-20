@@ -132,7 +132,6 @@ export function boardNodeFor(
     variant: GraphVariant;
     editsUnavailable: boolean;
     neighbours: Map<number, string[]>;
-    hrefSuffix: string;
   },
 ): PlateBoardNode {
   const related = options.variant === "related";
@@ -146,7 +145,7 @@ export function boardNodeFor(
     editsUnavailable: options.editsUnavailable && !related,
     linkedTo: options.neighbours.get(node.id) ?? [],
     state: node.state,
-    href: `/t/${node.slug}${options.hrefSuffix}`,
+    href: `/t/${node.slug}`,
   };
 }
 

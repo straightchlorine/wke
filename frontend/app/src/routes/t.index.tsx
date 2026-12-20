@@ -17,7 +17,6 @@ import { SearchCombobox } from "../components/SearchCombobox";
 import { FreshnessChip } from "../components/Chip";
 import { slugify } from "../lib/slug";
 import { budgetAlias } from "../lib/budget";
-import { readStoredBudget } from "../lib/hooks/useBudget";
 import { useSeo } from "../lib/seo";
 import { announceLive } from "../lib/liveRegion";
 
@@ -226,7 +225,6 @@ function Dossiers() {
       void navigate({
         to: "/t/$slug",
         params: { slug: slugify(trimmed) },
-        search: { budget: readStoredBudget() },
       });
     },
     [navigate],
@@ -365,7 +363,6 @@ function Dossiers() {
                   <Link
                     to="/t/$slug"
                     params={{ slug: slugify(apiSuggestion) }}
-                    search={{ budget: readStoredBudget() }}
                     className="text-accent underline decoration-rule-strong decoration-1 underline-offset-[3px] hover:decoration-ink"
                   >
                     {apiSuggestion}
@@ -381,7 +378,6 @@ function Dossiers() {
                       <Link
                         to="/t/$slug"
                         params={{ slug: slugify(item.title) }}
-                        search={{ budget: item.largest_budget_filled }}
                         className="text-accent underline decoration-rule-strong decoration-1 underline-offset-[3px] hover:decoration-ink"
                       >
                         {item.title}
@@ -409,7 +405,6 @@ function Dossiers() {
                   <Link
                     to="/t/$slug"
                     params={{ slug: slugify(trimmedQuery) }}
-                    search={{ budget: readStoredBudget() }}
                     className={buttonClasses("primary")}
                   >
                     {`Build a dossier for "${trimmedQuery}"`}

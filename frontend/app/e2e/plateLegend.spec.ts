@@ -94,7 +94,7 @@ lightOnly(() => {
         await expect(tip).toBeVisible();
         await expect(tip).toContainText(`Articles related to ${name}`);
         const link = tip.getByRole("link", { name: /^(Open|Build) dossier$/ });
-        expect(await link.getAttribute("href")).toMatch(/^\/t\/[^/?]+\?budget=\d+$/);
+        expect(await link.getAttribute("href")).toMatch(/^\/t\/[^/?]+$/);
         await expect(page.locator(ACTIVE_HULL)).toHaveCount(1);
         expect(await page.locator(ACTIVE_HULL).getAttribute("fill-opacity")).not.toBe(idle);
         expect(Number(await page.locator(ACTIVE_HULL).getAttribute("stroke-opacity"))).toBe(1);

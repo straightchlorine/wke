@@ -29,7 +29,13 @@ import { errorTitle } from "../lib/errors";
 import { leadSentence } from "../lib/lede";
 import { relatedGraphNodes, storedStateOf } from "../lib/relatedGraph";
 import { splitNoProse, withoutNoProse } from "../lib/proseSections";
-import { dossierDescription, dossierJsonLd, useSeo } from "../lib/seo";
+import {
+  dossierDescription,
+  dossierJsonLd,
+  dossierRobots,
+  hasServerHead,
+  useSeo,
+} from "../lib/seo";
 import { sectionDepth } from "../lib/sectionDepth";
 import { slugPath, unslugify } from "../lib/slug";
 import { freshnessView, seedPin } from "../lib/sourceRecord";
@@ -45,12 +51,13 @@ import { useSectionMeasures } from "../lib/hooks/useSectionMeasures";
 import { useStickyOffset } from "../lib/hooks/useStickyOffset";
 
 interface DossierSearch {
-  budget: Budget;
+  /** Absent input falls back to the budget stored in localStorage, then to the default. */
+  budget?: Budget;
 }
 
 export const Route = createFileRoute("/t/$slug")({
   validateSearch: (search: Record<string, unknown>): DossierSearch => ({
-    budget: parseBudget(search["budget"]),
+    budget: search["budget"] === undefined ? undefined : parseBudget(search["budget"]),
   }),
   component: Dossier,
 });
@@ -152,11 +159,16 @@ function Dossier() {
   const notFound = phase === "error" && problem?.code === "not_found";
   const seoPath = slugPath(dossier ? dossier.topic.title : slug);
   const seoDescription = dossier ? dossierDescription(dossier) : undefined;
+  // A page the server sent with its own head keeps it while the dossier loads. The page says
+  // noindex only once it has settled with no dossier to show.
+  const [serverHead] = useState(() => rootNavState.isInitialLoad && hasServerHead());
+  const robots = dossierRobots(phase);
   useSeo({
     title: dossier ? dossier.topic.title : notFound ? errorTitle(problem) : title,
     description: seoDescription,
     path: seoPath,
-    robots: dossier ? "index,follow" : "noindex,follow",
+    robots,
+    hold: serverHead && !dossier && robots === "index,follow",
     type: dossier ? "article" : "website",
     modified: dossier ? seedPin(dossier)?.rev_timestamp : undefined,
     jsonLd:
@@ -185,7 +197,6 @@ function Dossier() {
       <DossierProblem
         problem={problem}
         title={title}
-        budget={budget}
         didYouMean={didYouMean}
         suggestion={suggestion}
         suggestionsPaused={suggestionsPaused}
@@ -319,7 +330,7 @@ function Dossier() {
         />
 
         <aside className="min-w-0 max-[899px]:col-span-full max-[899px]:mt-8">
-          <RelatedPlate dossier={dossier} nodes={graphNodes} budget={budget} />
+          <RelatedPlate dossier={dossier} nodes={graphNodes} />
 
           <DossierDataRecords dossier={dossier} budget={budget} onCopy={setToast} />
 

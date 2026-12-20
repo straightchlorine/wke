@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { ApiError, TopicCandidate } from "../../api/generated";
 import { requestDossierView } from "../../api/dossier";
-import type { Budget } from "../budget";
 import { toProblem } from "../errors";
 import { slugify } from "../slug";
 import { fetchDidYouMean } from "./useDossier";
@@ -19,8 +18,8 @@ export interface BuildError {
  * Requests the dossier for a title and opens its route once the API names it.
  * A not_found answer carries no candidates, so a search for the top matches follows it.
  */
-export function useBuildDossier(budget: Budget) {
-  const openDossier = useOpenDossier(budget);
+export function useBuildDossier() {
+  const openDossier = useOpenDossier();
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState<BuildError | null>(null);
 

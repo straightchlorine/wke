@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { Budget } from "../lib/budget";
 import { formatNumber, formatLiveEditsStatus, pluralize } from "../lib/format";
 import type { PausedFeed } from "../lib/hooks/usePausedFeed";
 import type { UseLiveResult } from "../lib/hooks/useLive";
@@ -45,7 +44,6 @@ export interface LedgerPanelProps {
   bodyRef: RefObject<HTMLDivElement | null>;
   /** The current time in milliseconds. */
   now: number;
-  budget: Budget;
   /** Page ids of the articles edited a moment ago, whose rows are drawn highlighted. */
   freshPageIds: Set<number>;
   /** Called with a row's page id while the row is hovered or focused, and with null when it is not. */
@@ -63,7 +61,6 @@ export function LedgerPanel({
   slots,
   bodyRef,
   now,
-  budget,
   freshPageIds,
   onHighlight,
 }: LedgerPanelProps) {
@@ -166,7 +163,6 @@ export function LedgerPanel({
                   ts: row.ts,
                   subject: row.title,
                   slug: row.slug ?? undefined,
-                  budget,
                   byteDelta: row.byteDelta,
                   userKind: row.userKind,
                   runCount: row.runCount,

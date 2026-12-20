@@ -58,6 +58,31 @@ describe("useBudget", () => {
     expect(result.current[0]).toBe(2000);
   });
 
+  it("with a route setter and no budget in the route starts from the stored budget", () => {
+    window.localStorage.setItem("wke-budget", "32000");
+    const setSearchBudget = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ budget }: { budget?: number }) => useBudget(budget, setSearchBudget),
+      { initialProps: {} },
+    );
+    expect(result.current[0]).toBe(32000);
+    act(() => result.current[1](2000));
+    expect(setSearchBudget).toHaveBeenCalledWith(2000);
+    rerender({ budget: 2000 });
+    expect(result.current[0]).toBe(2000);
+  });
+
+  it("keeps a pick for a later path-only address on the same route", () => {
+    const setSearchBudget = vi.fn();
+    const { result, rerender } = renderHook<ReturnType<typeof useBudget>, { budget?: number }>(
+      ({ budget }) => useBudget(budget, setSearchBudget),
+      { initialProps: { budget: 8000 } },
+    );
+    act(() => result.current[1](32000));
+    rerender({ budget: undefined });
+    expect(result.current[0]).toBe(32000);
+  });
+
   it("without a route setter keeps the change locally and writes it to the URL", () => {
     const { result } = renderHook(() => useBudget());
     act(() => result.current[1](32000));

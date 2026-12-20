@@ -12,7 +12,7 @@ const candidate: TopicCandidate = {
 };
 
 async function renderPanel(props: Partial<DidYouMeanProps>) {
-  renderWithRouter(<DidYouMean candidates={[]} budget={8000} {...props} />, {
+  renderWithRouter(<DidYouMean candidates={[]} {...props} />, {
     extraRoutes: ["/t/$slug"],
   });
   await screen.findByText(/Did you mean/);
@@ -22,23 +22,20 @@ describe("DidYouMean", () => {
   it("leads with the API suggestion as a link when one is present", async () => {
     await renderPanel({ candidates: [candidate], suggestion: "Alan Turing" });
     const links = await screen.findAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual([
-      "/t/Alan_Turing?budget=8000",
-      "/t/Alan_Turing?budget=8000",
-    ]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/t/Alan_Turing", "/t/Alan_Turing"]);
     expect(screen.getAllByText(/Did you mean/)).toHaveLength(1);
   });
 
   it("renders the suggestion alone when the candidate list is empty", async () => {
     await renderPanel({ candidates: [], suggestion: "Grace Hopper" });
     const links = await screen.findAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/t/Grace_Hopper?budget=8000"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/t/Grace_Hopper"]);
   });
 
   it("trims the suggestion, and ignores one that is only spaces", async () => {
     await renderPanel({ candidates: [candidate], suggestion: "  Grace Hopper " });
     expect(screen.getByRole("link", { name: "Grace Hopper" }).getAttribute("href")).toBe(
-      "/t/Grace_Hopper?budget=8000",
+      "/t/Grace_Hopper",
     );
     cleanup();
     await renderPanel({ candidates: [candidate], suggestion: "   " });
@@ -49,7 +46,7 @@ describe("DidYouMean", () => {
   it("falls back to the plain candidate list without a suggestion", async () => {
     await renderPanel({ candidates: [candidate], suggestion: null });
     const links = await screen.findAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/t/Alan_Turing?budget=8000"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/t/Alan_Turing"]);
     expect(screen.getByText("Did you mean").tagName).toBe("P");
   });
 

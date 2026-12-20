@@ -223,7 +223,7 @@ test.describe("Navigation", () => {
   );
 
   test(
-    "budget choice: ?budget= wins over localStorage, and every dossier link carries it",
+    "budget choice: ?budget= wins over localStorage on Home, and dossier links are path-only",
     only("desktop-1440"),
     async ({ page, open }) => {
       const errors = trackErrors(page);
@@ -239,7 +239,7 @@ test.describe("Navigation", () => {
         .locator("td")
         .first()
         .locator("a");
-      await expect(firstRowLink).toHaveAttribute("href", /\?budget=/);
+      await expect(firstRowLink).toHaveAttribute("href", /^\/t\/[^/?]+$/);
       assertNoErrors(errors);
     },
   );
@@ -626,7 +626,7 @@ test.describe("Edit stream", () => {
       const count = await links.count();
       expect(count).toBeGreaterThan(0);
       for (let i = 0; i < count; i++) {
-        await expect(links.nth(i)).toHaveAttribute("href", /^\/t\/[^/?]+\?budget=\d+$/);
+        await expect(links.nth(i)).toHaveAttribute("href", /^\/t\/[^/?]+$/);
       }
       assertNoErrors(errors);
     },

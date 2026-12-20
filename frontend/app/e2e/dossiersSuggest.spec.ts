@@ -89,7 +89,7 @@ lightOnly(() => {
     await expect(options.first()).toHaveAttribute("aria-selected", "true");
     const title = (await options.first().locator("span.truncate").first().textContent()) ?? "";
     await filter(page).press("Enter");
-    await expect(page).toHaveURL(/\/t\/[^/?]+\?budget=\d+$/);
+    await expect(page).toHaveURL(/\/t\/[^/?]+$/);
     expect(decodeURIComponent(page.url())).toContain(title.replace(/ /g, "_"));
   });
 });

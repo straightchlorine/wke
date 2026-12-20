@@ -313,11 +313,12 @@ function Machines() {
             asks for all three. GET never builds; a dossier that has never been built answers 404{" "}
             <code className="font-mono">not_built</code>, use POST or find the page_id via{" "}
             <code className="font-mono">GET /api/v1/search?q={EXAMPLE_TITLE}</code>. Page URLs on
-            this site write the numeric form,{" "}
-            <code className="font-mono">?budget={EXAMPLE_BUDGET}</code>; the API also accepts{" "}
+            this site leave the budget out; a dossier opened without one uses the budget stored in
+            the browser. The API accepts the numeric form,{" "}
+            <code className="font-mono">?budget={EXAMPLE_BUDGET}</code>, and{" "}
             <code className="font-mono">2k</code>, <code className="font-mono">8k</code> and{" "}
             <code className="font-mono">32k</code> as aliases for{" "}
-            <code className="font-mono">budget=</code>, though this app's own URLs never write them.
+            <code className="font-mono">budget=</code>.
           </p>
           <CodeBlock
             className="mt-4"

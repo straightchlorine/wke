@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { slugify } from "../lib/slug";
-import { readStoredBudget } from "../lib/hooks/useBudget";
 import { SearchCombobox } from "./SearchCombobox";
 import { Button } from "./Button";
 import type { DossierState } from "../lib/dossierState";
@@ -25,7 +24,6 @@ export function OpenTopicSearch({ className = "" }: { className?: string }) {
     void navigate({
       to: "/t/$slug",
       params: { slug: slugify(trimmed) },
-      search: { budget: readStoredBudget() },
     });
   }
 
