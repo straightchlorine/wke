@@ -81,3 +81,38 @@ spec:
                 name: wke-api
                 port:
                   number: 8000
+---
+# The dossier pages.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: wke-pages
+  labels:
+    app.kubernetes.io/name: wke-api
+    app.kubernetes.io/component: pages
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: wke-redirect-https@kubernetescrd,wke-security-headers@kubernetescrd,wke-pages-fallback@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - wke.piotrkrzysztof.dev
+      secretName: wke-tls
+  rules:
+    - host: wke.piotrkrzysztof.dev
+      http:
+        paths:
+          - path: /t
+            pathType: Exact
+            backend:
+              service:
+                name: wke-api
+                port:
+                  number: 8000
+          - path: /t/
+            pathType: Prefix
+            backend:
+              service:
+                name: wke-api
+                port:
+                  number: 8000
