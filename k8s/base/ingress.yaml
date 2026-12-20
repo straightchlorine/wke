@@ -92,6 +92,8 @@ metadata:
     app.kubernetes.io/component: pages
   annotations:
     traefik.ingress.kubernetes.io/router.middlewares: wke-redirect-https@kubernetescrd,wke-security-headers@kubernetescrd,wke-pages-fallback@kubernetescrd
+    # Overriding Traefik's ranking based on length.
+    traefik.ingress.kubernetes.io/router.priority: "100"
 spec:
   ingressClassName: traefik
   tls:
